@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Kbd } from '@/components/ui/kbd';
 import { startThemeTransition } from '@/lib/theme-transition';
 
-export function ThemeModeToggle() {
+export function ThemeModeToggle({ variant = 'secondary' }: { variant?: 'secondary' | 'ghost' }) {
   const { setTheme, resolvedTheme } = useTheme();
 
   const handleThemeToggle = React.useCallback(
@@ -22,32 +22,12 @@ export function ThemeModeToggle() {
     [resolvedTheme, setTheme]
   );
 
-  // Cmd/Ctrl+Shift+D toggles the theme; kbar separately handles the 'D D' sequence
-  React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 'd' || !e.shiftKey || !(e.metaKey || e.ctrlKey)) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-      e.preventDefault();
-      handleThemeToggle();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleThemeToggle]);
-
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <Button
-            variant='secondary'
+            variant={variant}
             size='icon'
             className='group/toggle size-8'
             onClick={handleThemeToggle}
@@ -62,4 +42,29 @@ export function ThemeModeToggle() {
       </TooltipContent>
     </Tooltip>
   );
+}
+
+export function ThemeModeShortcut() {
+  const { setTheme, resolvedTheme } = useTheme();
+  // Cmd/Ctrl+Shift+D toggles the theme; kbar separately handles the 'D D' sequence
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'd' || !e.shiftKey || !(e.metaKey || e.ctrlKey)) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      e.preventDefault();
+      startThemeTransition(() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark'));
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [setTheme, resolvedTheme]);
+
+  return null;
 }

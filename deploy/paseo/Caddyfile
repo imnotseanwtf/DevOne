@@ -1,0 +1,9 @@
+{$RELAY_DOMAIN} {
+	reverse_proxy relay:4000
+}
+
+{$PASEO_WEB_DOMAIN} {
+	root * /srv/paseo
+	try_files {path} /index.html
+	file_server
+}

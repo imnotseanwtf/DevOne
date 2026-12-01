@@ -1,16 +1,34 @@
 # Desktop app (Electron)
 
-`desktop/` is DevOne as an application that runs on your own computer. When it starts it runs:
+`desktop/` is DevOne as an application that runs on your own computer. It can open a self-hosted DevOne server or run the full workspace on your computer.
 
-- its own **PostgreSQL** ([embedded-postgres](https://github.com/leinelissen/embedded-postgres)),
-  listening on `127.0.0.1` only, with its data in the app's data folder (below). DevOne's Prisma
-  migrations are applied on every start, so updating the app updates the database too.
-- the **DevOne server** (the Next.js standalone build) on `http://127.0.0.1:31337`, in demo mode
-  off, and shows it in the app window.
+## Connect to a DevOne server
 
-Nothing is loaded from a website. The first person to sign in (with a GitHub or GitLab personal
-access token) becomes the app's administrator. Git, pipelines and sign-in still talk to GitHub or
-GitLab; everything else stays on the machine.
+1. On first launch, select **DevOne server**. To switch later, open **File → Connection…**
+   (press Alt on Windows or Linux if the menu bar is hidden).
+2. Enter the server's HTTPS origin, such as `https://devone.example.com`, and continue. Desktop
+   checks that it supports Desktop login and remembers the address. Update the server if the
+   check says it is too old. HTTP is available on `localhost`, `127.0.0.1`, and `[::1]`.
+3. Select **Sign in with browser**. Sign in with Clerk if your server has enabled it, or use the
+   server's Git provider login. Select **Open DevOne Desktop** to approve the sign-in.
+4. Desktop opens your existing workspace. In **My account → Connected accounts**, paste your
+   personal access token to link repositories or use Git and pipelines. GitHub uses `repo` and
+   `read:org` scopes. GitLab uses `api` and `read_user`.
+
+Desktop remembers the sign-in separately for each server. Signing out in Desktop ends that
+Desktop session. Removing a Git token keeps repositories and issue links in the project. Git
+and pipelines pause for everyone who uses that connection until you paste a replacement.
+
+Local data stays in its original database when you switch to a DevOne server. To configure Clerk
+on your server, see the [deployment guide](deployment.md#sign-in-with-clerk-optional).
+
+## Run DevOne locally
+
+The local app starts its own [PostgreSQL](https://github.com/leinelissen/embedded-postgres) on
+loopback and loads the bundled DevOne server at `http://127.0.0.1:31337`. DevOne applies database
+migrations at startup. The first person to sign in with a GitHub or GitLab personal access token
+becomes the administrator. Git and pipelines use that provider, and the workspace stays on this
+computer.
 
 ## Develop
 
@@ -22,6 +40,44 @@ bun desktop:dev       # Electron window pointing at it
 
 To run the full local app (embedded database and bundled server) without packaging it:
 `cd desktop && node prepare-server.mjs && bun run start`.
+
+## Window
+
+On Linux and Windows the window has no system title bar: DevOne's top bar moves the window, and the
+minimize, maximize and close buttons sit in its top right corner. macOS keeps its own title bar.
+
+## Agents
+
+The app includes [Paseo](https://github.com/getpaseo/paseo), built from DevOne's copy of its
+source in [`paseo/`](../paseo/UPSTREAM.md), and runs it while DevOne is open, on `127.0.0.1` only. The **Agents** page shows it, already signed in, with
+a password the app creates and keeps like its other secrets. Its data is in the `paseo` folder of
+the data folder, apart from any Paseo you installed yourself. Claude Code, Codex and other agents
+are not included: install and sign in to them as usual. Quitting DevOne stops them.
+
+To control this computer from DevOne on the web, set your relay in `config.json` (see
+[agents.md](agents.md) to run one) and restart:
+
+```json
+{ "relay": "relay.example.com:443" }
+```
+
+Then choose **Agents → Remote access…** (or search **Remote access** on the Agents page), and paste
+the pairing link and password into **Agents → Add a device** on the web. Without a relay, nothing
+connects from outside.
+
+The agents use DevOne's colours (`desktop/theme-plugin`, the `devone` theme colors), following light and dark. On the web,
+choose **DevOne Dark** or **DevOne Light** under Paseo's **Settings → Appearance** after adding the
+computer.
+
+The app signs the page in and picks the colours by writing Paseo's saved settings
+(`desktop/paseo.js`). Check that when taking a new Paseo release or changing its storage.
+
+### Changing Paseo
+
+Edit the code in `paseo/`, note the change in `paseo/UPSTREAM.md`, then run `bun paseo:build`
+(`bun desktop:build` runs it too). It installs Paseo's own dependencies with npm, builds it and
+puts the result in `desktop/paseo-runtime/`. The first build takes several minutes and about 5 GB
+of disk. The web page for remote access is built from the same code (see [agents.md](agents.md)).
 
 ## Build installers
 
@@ -55,17 +111,12 @@ hand from the Actions tab.
 
 ## Connect to your own database
 
-On first launch a new install asks where to keep its data, before it starts anything: **Built-in
-database**, or **My own PostgreSQL** with its URL, then **Continue**. Installs that already have a
-built-in database or a configured URL aren't asked. Closing that window with the X starts the
-built-in database and asks again next launch. To change the choice later:
+Choose **Built-in database** or **My own PostgreSQL** on first launch or in
+**File → Connection…**. Existing local installs keep their database and session.
 
-**File > Database connection…** (on macOS, the File menu in the menu bar; on Windows and Linux press
-Alt if the menu bar is hidden) lets you choose between the built-in PostgreSQL and your own server:
-
-1. Pick **My own PostgreSQL** and enter a URL such as
-   `postgresql://user:password@host:5432/database` (add `?sslmode=require` for TLS).
-2. **Test connection** checks it; **Save and restart** tests it again, saves it and restarts DevOne.
+1. For **My own PostgreSQL**, enter a URL such as
+   `postgresql://user:password@host:5432/database`. Add `?sslmode=require` if it requires TLS.
+2. **Test connection** checks it. **Save and restart** tests it again, then applies the change.
 
 The app's own screens (boot screen and this window) live in `desktop/ui/` and follow the system
 light or dark theme. The boot screen shows the real startup stages (database, migrations, server)
@@ -78,7 +129,7 @@ go back.
 
 Switching databases doesn't copy data: DevOne uses whatever is in the database you point it at, and
 the other one is left untouched. If a saved database can't be reached at launch, the error dialog
-offers **Database connection…** so you can fix or replace the URL.
+offers **Connection…** so you can fix or replace the URL.
 
 ## Data and settings
 
@@ -118,8 +169,7 @@ a keyring (gnome-keyring or KWallet) they are stored as `.txt` files readable on
 - `port`: the local server listens on `http://127.0.0.1:<port>`, which is also its
   `DEVONE_APP_URL`. Register `http://127.0.0.1:31337/api/auth/<provider>/callback` with GitHub or
   GitLab if you want OAuth sign-in; personal access tokens work without it.
-- `url`: open another DevOne server instead of running one locally (the `DEVONE_URL` environment
-  variable overrides it).
+- `url`: the server origin saved by **File → Connection…**. The `DEVONE_URL` environment variable overrides it and hides the connection setting.
 - `env`: any other DevOne environment variables (see `env.example.txt`). Demo mode can't be turned
   on in the desktop app.
 
@@ -133,7 +183,7 @@ a keyring (gnome-keyring or KWallet) they are stored as `.txt` files readable on
 
 ## Limits
 
-- Webhooks can't reach a desktop machine, so pipeline updates won't arrive by push.
+- In local mode, provider webhooks need a route to the desktop computer to deliver updates.
 - Installers aren't code-signed; macOS Gatekeeper and Windows SmartScreen will warn until signing
   is configured in `desktop/electron-builder.config.cjs` and the certificates are added to the
   workflow as secrets.

@@ -44,6 +44,7 @@ const REFRESH_MARGIN_MS = 5 * 60 * 1000;
  * tokens that do (GitLab's last two hours) are refreshed and stored again.
  */
 async function connectionToken(connection: GitConnection): Promise<string> {
+  if (!connection.encryptedToken) throw new ProviderAuthenticationError();
   const key = getEncryptionKey();
   const token = decryptSecret(connection.encryptedToken, key);
   const { encryptedRefreshToken, tokenExpiresAt } = connection;
@@ -60,8 +61,12 @@ async function connectionToken(connection: GitConnection): Promise<string> {
       decryptSecret(encryptedRefreshToken, key),
       oauthCallbackUrl(appUrl, config.provider)
     );
-    await getPrisma().gitConnection.update({
-      where: { id: connection.id },
+    const { count } = await getPrisma().gitConnection.updateMany({
+      where: {
+        id: connection.id,
+        encryptedToken: connection.encryptedToken,
+        encryptedRefreshToken
+      },
       data: {
         encryptedToken: encryptSecret(refreshed.accessToken, key),
         encryptedRefreshToken: refreshed.refreshToken
@@ -70,13 +75,14 @@ async function connectionToken(connection: GitConnection): Promise<string> {
         tokenExpiresAt: refreshed.expiresAt
       }
     });
-    return refreshed.accessToken;
+    if (count === 1) return refreshed.accessToken;
+    throw new ProviderAuthenticationError();
   } catch {
     // A parallel request may have refreshed first, spending this refresh token.
     const latest = await getPrisma().gitConnection.findUnique({ where: { id: connection.id } });
     if (
-      latest?.tokenExpiresAt &&
-      latest.tokenExpiresAt.getTime() - Date.now() > REFRESH_MARGIN_MS
+      latest?.encryptedToken &&
+      (!latest.tokenExpiresAt || latest.tokenExpiresAt.getTime() - Date.now() > REFRESH_MARGIN_MS)
     ) {
       return decryptSecret(latest.encryptedToken, key);
     }
@@ -92,10 +98,36 @@ function clientFor(provider: GitProvider, baseUrl: string): GitProviderClient {
 
 export async function listConnectionsForUser(userId: string) {
   return getPrisma().gitConnection.findMany({
-    where: { userId },
-    select: { id: true, provider: true, baseUrl: true, providerUserId: true },
+    where: { userId, encryptedToken: { not: null } },
+    select: {
+      id: true,
+      provider: true,
+      baseUrl: true,
+      providerUserId: true,
+      providerUsername: true
+    },
     orderBy: { createdAt: 'asc' }
   });
+}
+
+export async function identityMemberships(
+  userId: string,
+  transaction: Prisma.TransactionClient = getPrisma()
+): Promise<string[]> {
+  const user = await transaction.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { provider: true, providerUserId: true }
+  });
+  if (!user.provider || !user.providerUserId) throw new ProviderAuthenticationError();
+  // The original provider connection is created in the sign-in transaction and retained.
+  const connection = await transaction.gitConnection.findFirst({
+    where: { userId, provider: user.provider, providerUserId: user.providerUserId },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
+  });
+  if (!connection) throw new ProviderAuthenticationError();
+  return clientFor(connection.provider, connection.baseUrl).getMemberships(
+    await connectionToken(connection)
+  );
 }
 
 /** Live repository list from the provider, not a cached copy. */
@@ -139,7 +171,7 @@ export async function listProjectRepositories(userId: string, projectId: string)
 
 /**
  * Repo collaborators from every provider linked to the project, matched back
- * to an actual DevOne account (by provider + providerUserId) — a GitHub
+ * to an actual DevOne account through its connection on the same host — a GitHub
  * collaborator who has never signed into DevOne has no account to assign to,
  * so they're silently left out rather than shown as a dead end.
  */
@@ -163,8 +195,13 @@ export async function listAssignableCollaborators(userId: string, projectId: str
     if (collaborators.length === 0) continue;
     const users = await getPrisma().user.findMany({
       where: {
-        provider: connection.provider,
-        providerUserId: { in: collaborators.map((c) => c.providerUserId) }
+        connections: {
+          some: {
+            provider: connection.provider,
+            baseUrl: connection.baseUrl,
+            providerUserId: { in: collaborators.map((c) => c.providerUserId) }
+          }
+        }
       },
       select: { id: true, username: true, name: true }
     });

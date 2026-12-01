@@ -1,3 +1,4 @@
+import { getClerkConfig } from '@/lib/auth/clerk';
 import { providerIsEnabled } from '@/features/auth/service';
 import {
   buildAuthorizeUrl,
@@ -14,6 +15,7 @@ import { NextResponse } from 'next/server';
  * cookie and sends the browser to the provider's consent page.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ provider: string }> }) {
+  if (getClerkConfig()) return NextResponse.redirect(new URL('/login', request.url));
   const { provider } = await params;
   const back = (error: string) =>
     NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(error)}`, request.url));

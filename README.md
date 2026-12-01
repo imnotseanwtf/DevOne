@@ -37,10 +37,11 @@ DevOne is a self-hosted developer workspace that connects project work, Git acti
 - Next.js 16 and React 19
 - TypeScript and Tailwind CSS 4
 - shadcn/ui dashboard shell
-- GitHub and GitLab personal access token login
+- Optional Clerk sign-in and GitHub and GitLab personal access tokens
+- Desktop with a remembered server connection or a built-in local workspace
 - Encrypted provider credentials and database-backed HttpOnly sessions
 - PostgreSQL-backed projects and live dashboard counts
-- Login throttling and self-hosted GitLab host allowlisting
+- Login throttling and optional Git organization and group checks
 - Theme support and production Dockerfiles
 - Docker Compose with PostgreSQL and Redis
 
@@ -104,6 +105,11 @@ first person to sign in becomes the administrator. Then set `DEVONE_ALLOW_BOOTST
 and run `docker compose up -d` again. New-user registration is disabled by default.
 
 Use TLS in production so secure session cookies cannot travel over plaintext connections.
+
+To enable Clerk, follow the [deployment instructions](docs/deployment.md#sign-in-with-clerk-optional).
+On Desktop, choose **DevOne server**, enter the workspace URL and sign in in your browser. Paste a
+GitHub or GitLab token in **My account → Connected accounts** when you're ready to use repositories
+and pipelines. See the [Desktop guide](docs/desktop.md#connect-to-a-devone-server).
 
 Prefer a managed host? The **Deploy with Vercel** button above creates your own copy; you'll need a
 PostgreSQL database (Neon works well) and an encryption key. See [docs/deployment.md](docs/deployment.md#vercel).

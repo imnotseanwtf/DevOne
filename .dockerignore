@@ -2,6 +2,10 @@
 node_modules/
 .pnpm-store/
 
+# Paseo is built separately (docs/desktop.md)
+paseo/
+desktop/paseo-runtime*/
+
 # Build outputs (generated during docker build)
 .next/
 out/

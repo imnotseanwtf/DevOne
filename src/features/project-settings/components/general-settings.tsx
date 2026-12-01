@@ -68,10 +68,10 @@ export function GeneralSettings({ project, isOwner }: GeneralSettingsProps) {
     <div className='space-y-6'>
       <Card>
         <CardHeader>
-          <CardTitle>{t('projectSettings.general.title')}</CardTitle>
-          {!isOwner && <CardDescription>{t('common.ownersOnly')}</CardDescription>}
+          <CardTitle data-repeat>{t('projectSettings.general.title')}</CardTitle>
+          {!isOwner && <CardDescription data-keep>{t('common.ownersOnly')}</CardDescription>}
         </CardHeader>
-        <CardContent className='max-w-xl'>
+        <CardContent>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -79,7 +79,7 @@ export function GeneralSettings({ project, isOwner }: GeneralSettingsProps) {
             }}
           >
             <fieldset disabled={!isOwner}>
-              <FieldGroup>
+              <FieldGroup className='settings-rows under-tabs gap-3'>
                 <form.AppField
                   name='name'
                   children={(field) => (
@@ -115,7 +115,9 @@ export function GeneralSettings({ project, isOwner }: GeneralSettingsProps) {
                 </form.Subscribe>
                 {isOwner && (
                   <form.AppForm>
-                    <form.SubmitButton className='w-fit'>{t('common.save')}</form.SubmitButton>
+                    <form.SubmitButton className='w-fit self-end'>
+                      {t('common.save')}
+                    </form.SubmitButton>
                   </form.AppForm>
                 )}
               </FieldGroup>
@@ -137,7 +139,7 @@ function DeleteProject({ project }: { project: { id: string; name: string } }) {
 
   return (
     <Card className='border-destructive/50'>
-      <CardHeader>
+      <CardHeader data-repeat>
         <CardTitle>{t('projectSettings.general.dangerTitle')}</CardTitle>
         <CardDescription>{t('projectSettings.general.dangerDescription')}</CardDescription>
       </CardHeader>
@@ -158,6 +160,7 @@ function DeleteProject({ project }: { project: { id: string; name: string } }) {
                 {t('projectSettings.general.deleteConfirmTitle', { name: project.name })}
               </AlertDialogTitle>
               <AlertDialogDescription>
+                {t('projectSettings.general.dangerDescription')}{' '}
                 {t('projectSettings.general.deleteConfirmHint')}
               </AlertDialogDescription>
             </AlertDialogHeader>

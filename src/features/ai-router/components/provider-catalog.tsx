@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { parseAsString, useQueryState } from 'nuqs';
+import { useRouterLink } from '@/features/ai-router/use-router-link';
 import { toast } from 'sonner';
 import { Icons } from '@/components/icons';
 import { Input } from '@/components/ui/input';
@@ -62,6 +63,7 @@ function ProviderMark({ type }: { type: string }) {
 export function ProviderCatalog({ providers, connections }: ProviderCatalogProps) {
   const t = useT();
   const router = useRouter();
+  const link = useRouterLink();
   const queryClient = useQueryClient();
   const free = useMutation({
     mutationFn: async () => {
@@ -71,7 +73,10 @@ export function ProviderCatalog({ providers, connections }: ProviderCatalogProps
     },
     onSuccess: async (id) => {
       await queryClient.invalidateQueries({ queryKey: aiGatewayKeys.all });
-      if (id) router.push(`/router?tab=providers&provider=${encodeURIComponent(id)}`);
+      if (id)
+        router[link.replace ? 'replace' : 'push'](
+          link.href(`tab=providers&provider=${encodeURIComponent(id)}`)
+        );
     },
     onError: (error) => toast.error(error.message)
   });
@@ -126,8 +131,12 @@ export function ProviderCatalog({ providers, connections }: ProviderCatalogProps
     <div className='space-y-8'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div>
-          <h2 className='text-lg font-semibold'>{t('aiRouter.providers.title')}</h2>
-          <p className='text-muted-foreground text-sm'>{t('aiRouter.workspace.providerHint')}</p>
+          <h2 data-repeat className='text-lg font-semibold'>
+            {t('aiRouter.providers.title')}
+          </h2>
+          <p data-hint className='text-muted-foreground text-sm'>
+            {t('aiRouter.workspace.providerHint')}
+          </p>
         </div>
         <div className='flex w-full gap-2 sm:w-auto'>
           <div className='relative min-w-0 flex-1 sm:w-64'>
@@ -180,7 +189,10 @@ export function ProviderCatalog({ providers, connections }: ProviderCatalogProps
               )}
             </div>
             {!entries.length ? (
-              <div className='text-muted-foreground rounded-xl border border-dashed p-5 text-center text-sm'>
+              <div
+                data-hint
+                className='text-muted-foreground rounded-xl border border-dashed p-5 text-center text-sm'
+              >
                 {t('aiRouter.workspace.emptyCustom')}
               </div>
             ) : (
@@ -220,7 +232,9 @@ export function ProviderCatalog({ providers, connections }: ProviderCatalogProps
                     <Link
                       key={item.id}
                       className={className}
-                      href={`/router?tab=providers&provider=${encodeURIComponent(item.id)}`}
+                      replace={link.replace}
+                      prefetch={link.prefetch}
+                      href={link.href(`tab=providers&provider=${encodeURIComponent(item.id)}`)}
                     >
                       {content}
                     </Link>
@@ -263,7 +277,10 @@ export function ProviderCatalog({ providers, connections }: ProviderCatalogProps
           onSaved={(id) => {
             setAdding(null);
             toast.success(t('aiRouter.providers.saved'));
-            if (id) router.push(`/router?tab=providers&provider=${encodeURIComponent(id)}`);
+            if (id)
+              router[link.replace ? 'replace' : 'push'](
+                link.href(`tab=providers&provider=${encodeURIComponent(id)}`)
+              );
             else router.refresh();
           }}
         />

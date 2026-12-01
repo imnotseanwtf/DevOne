@@ -1,0 +1,27 @@
+# The two extra services a hosted DevOne needs to reach people's computers. See docs/agents.md.
+services:
+  relay:
+    # Pin to a digest in production, as the relay project advises.
+    image: ghcr.io/getpaseo/paseo-relay:latest
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../../paseo
+      dockerfile: ../deploy/paseo/Dockerfile
+      args:
+        # The DevOne allowed to show this page and list its chats.
+        DEVONE_APP_URL: ${DEVONE_APP_URL:?Set DEVONE_APP_URL, such as https://devone.example.com}
+    restart: unless-stopped
+    environment:
+      RELAY_DOMAIN: ${RELAY_DOMAIN:?Set RELAY_DOMAIN, such as relay.example.com}
+      PASEO_WEB_DOMAIN: ${PASEO_WEB_DOMAIN:?Set PASEO_WEB_DOMAIN, such as paseo.example.com}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  caddy-data:

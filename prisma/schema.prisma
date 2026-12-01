@@ -93,8 +93,10 @@ enum ProjectRole {
 
 model User {
   id                String            @id @default(cuid())
-  provider          GitProvider
-  providerUserId    String
+  provider          GitProvider?
+  providerUserId    String?
+  clerkIssuer       String?
+  clerkUserId       String?
   username          String
   name              String?
   avatarUrl         String?
@@ -110,6 +112,7 @@ model User {
   lastLoginAt       DateTime          @default(now())
   connections       GitConnection[]
   sessions          Session[]
+  desktopCodes      DesktopLoginCode[]
   projectsCreated   Project[]         @relation("ProjectCreator")
   memberships       ProjectMember[]
   issuesAssigned    Issue[]           @relation("IssueAssignee")
@@ -128,6 +131,7 @@ model User {
   aiOAuthSessions   AiOAuthSession[]
 
   @@unique([provider, providerUserId])
+  @@unique([clerkIssuer, clerkUserId])
   @@index([username])
   @@index([demoExpiresAt])
 }
@@ -137,8 +141,9 @@ model GitConnection {
   userId                String
   provider              GitProvider
   providerUserId        String
+  providerUsername      String?
   baseUrl               String
-  encryptedToken        String
+  encryptedToken        String?
   /// Set only for OAuth sign-ins whose access token expires (GitLab); null for personal access tokens.
   encryptedRefreshToken String?
   tokenExpiresAt        DateTime?
@@ -147,8 +152,20 @@ model GitConnection {
   user                  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   repositories          Repository[]
 
-  @@unique([userId, provider, baseUrl])
+  @@unique([userId, provider, baseUrl, providerUserId], map: "GitConnection_user_provider_host_identity_key")
   @@index([provider, providerUserId])
+}
+
+model DesktopLoginCode {
+  id            String   @id @default(cuid())
+  codeHash      String   @unique
+  codeChallenge String
+  userId        String
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
 
 model Session {

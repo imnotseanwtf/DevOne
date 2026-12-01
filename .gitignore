@@ -55,3 +55,8 @@ next-env.d.ts
 /desktop/node_modules
 /desktop/server
 /desktop/dist
+/desktop/paseo-runtime*
+
+# Paseo's source (paseo/UPSTREAM.md) keeps its own lockfile
+!/paseo/**/package-lock.json
+!/paseo/**/.env.example

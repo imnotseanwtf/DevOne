@@ -1,21 +1,24 @@
 'use server';
 
-import { preferencesSchema } from '@/features/account/preferences';
+import { FONT_COOKIE, preferencesSchema } from '@/features/account/preferences';
+import { LOCALE_COOKIE } from '@/i18n/config';
 import {
   AccountError,
+  clearConnectionToken,
   connectAccount,
   removeConnection,
   revokeOtherSessions,
   revokeSession,
   savePreferences
 } from '@/features/account/service';
+import { authRateLimitKey, clearAuthAttempts, consumeAuthAttempt } from '@/lib/auth/rate-limit';
 import {
   deleteSshHost,
   renameSshHost,
   resetSshHostKey,
   SshHostAccessError
 } from '@/features/devops/ssh-service';
-import { getCurrentSessionId, requireUser, setLocaleCookie } from '@/lib/auth/session';
+import { getCurrentSessionId, requireUser, setPreferenceCookie } from '@/lib/auth/session';
 import { SshConnectError } from '@/lib/ssh/connection';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
@@ -41,16 +44,19 @@ export async function savePreferencesAction(input: unknown): Promise<AccountResu
   const parsed = preferencesSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'Invalid preferences' };
   await savePreferences(user.id, parsed.data);
-  setLocaleCookie(await cookies(), parsed.data.locale);
-  // The language changes every page, not just this one.
+  const cookieStore = await cookies();
+  setPreferenceCookie(cookieStore, LOCALE_COOKIE, parsed.data.locale);
+  setPreferenceCookie(cookieStore, FONT_COOKIE, parsed.data.font);
+  // The language and font change every page, not just this one.
   revalidatePath('/', 'layout');
   return { ok: true };
 }
 
 const connectSchema = z.object({
+  connectionId: z.string().min(1).optional(),
   provider: z.enum(['github', 'gitlab']),
-  token: z.string().trim().min(1, 'Enter a token').max(1000),
-  gitlabBaseUrl: z.string().trim().max(300).optional()
+  token: z.string().trim().min(1, 'Enter a token').max(2048),
+  gitlabBaseUrl: z.string().trim().max(2048).optional()
 });
 
 export async function connectAccountAction(
@@ -60,11 +66,30 @@ export async function connectAccountAction(
   const parsed = connectSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid' };
   try {
+    const key = authRateLimitKey('connect:' + parsed.data.provider, null, user.id);
+    if (!(await consumeAuthAttempt(key))) {
+      return { ok: false, error: 'Too many attempts. Try again in 15 minutes.' };
+    }
     const result = await connectAccount(user.id, parsed.data);
+    await clearAuthAttempts(key);
     refresh();
     return { ok: true, ...result };
   } catch (error) {
     return fail(error, 'Could not connect the account');
+  }
+}
+
+export async function clearConnectionTokenAction(input: unknown): Promise<AccountResult> {
+  const user = await requireUser();
+  const parsed = z.object({ connectionId: z.string().min(1) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: 'Invalid connection' };
+  try {
+    await clearConnectionToken(user.id, parsed.data.connectionId);
+    refresh();
+    revalidatePath('/projects', 'layout');
+    return { ok: true };
+  } catch (error) {
+    return fail(error, 'Could not remove the token');
   }
 }
 

@@ -49,7 +49,7 @@ export function OAuthConnection({ state, connection }: OAuthConnectionProps) {
     if (!connected) return;
     void queryClient.invalidateQueries({ queryKey: aiGatewayKeys.all });
     router.replace(
-      `/router?tab=providers&provider=${encodeURIComponent(connection.providerId)}&aiOAuth=connected`
+      `/settings?section=router&tab=providers&provider=${encodeURIComponent(connection.providerId)}&aiOAuth=connected`
     );
   }, [connected, connection.providerId, queryClient, router]);
   const form = useAppForm({
@@ -133,7 +133,11 @@ export function OAuthConnection({ state, connection }: OAuthConnectionProps) {
         )}
       </CardContent>
       <CardFooter>
-        <Link href='/router?tab=providers' className={cn(buttonVariants({ variant: 'ghost' }))}>
+        <Link
+          href='/settings?section=router&tab=providers'
+          prefetch={false}
+          className={cn(buttonVariants({ variant: 'ghost' }))}
+        >
           {t('aiRouter.workspace.backProviders')}
         </Link>
       </CardFooter>

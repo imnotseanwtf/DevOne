@@ -39,7 +39,7 @@ type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 function failure(error: unknown, fallback: string): { ok: false; error: string } {
   if (error instanceof RepositoryAccessError) return { ok: false, error: 'Repository not found' };
   if (error instanceof ProviderAuthenticationError) {
-    return { ok: false, error: 'Your stored token was rejected. Sign in again.' };
+    return { ok: false, error: 'Add a new token under My account → Connected accounts.' };
   }
   return { ok: false, error: fallback };
 }

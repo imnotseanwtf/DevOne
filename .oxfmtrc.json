@@ -19,6 +19,8 @@
     "desktop/node_modules/**",
     "desktop/server/**",
     "desktop/dist/**",
+    "desktop/paseo-runtime*/**",
+    "paseo/**",
     "pnpm-lock.yaml",
     "**/*.md",
     "**/*.mdc",

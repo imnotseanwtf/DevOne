@@ -23,7 +23,7 @@ const TABS = ['providers', 'endpoint', 'combos', 'usage', 'settings'] as const;
 export default async function RouterPage({
   searchParams
 }: {
-  searchParams: Promise<{ tab?: string; provider?: string; aiOAuth?: string }>;
+  searchParams: Promise<{ tab?: string; provider?: string; aiOAuth?: string; section?: string }>;
 }) {
   const user = await requireUser();
   const t = await getT();
@@ -32,12 +32,13 @@ export default async function RouterPage({
   const active = tabs.find((id) => id === params.tab) ?? tabs[0];
   return (
     <PageContainer
-      pageTitle={t('aiRouter.workspace.title')}
-      pageDescription={t('aiRouter.workspace.description')}
+      pageTitle={params.section ? undefined : t('aiRouter.workspace.title')}
+      pageDescription={params.section ? undefined : t('aiRouter.workspace.description')}
     >
       <div className='space-y-7'>
         <SettingsTabs
-          basePath='/router'
+          basePath={params.section ? '/settings?section=router' : '/router'}
+          replace={Boolean(params.section)}
           label={t('aiRouter.workspace.title')}
           active={active}
           tabs={tabs.map((id) => ({ id, label: t(`aiRouter.workspace.tabs.${id}`) }))}

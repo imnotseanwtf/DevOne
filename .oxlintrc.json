@@ -14,7 +14,9 @@
     "scripts/**",
     "desktop/node_modules/**",
     "desktop/server/**",
-    "desktop/dist/**"
+    "desktop/dist/**",
+    "desktop/paseo-runtime*/**",
+    "paseo/**"
   ],
   "settings": {
     "jsx-a11y": {

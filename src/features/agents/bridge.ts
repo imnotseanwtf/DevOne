@@ -1,0 +1,258 @@
+/**
+ * DevOne ⇄ Paseo frame bridge. Pure functions; no DOM, no React.
+ *
+ * DevOne (parent) → frame: `{ source: 'devone', type: 'hello' }` and
+ * `{ source: 'devone', type: 'open', target }`, where `target` is a chat key from the
+ * list or `'new'`, `'add-project'`, `'schedules'`, `'settings'`, `'history'`.
+ *
+ * Frame (Paseo) → DevOne: `{ source: 'paseo', type: 'state', connected, activeKey, chats }`,
+ * each chat `{ key, title, project, branch, provider, status, updatedAt }`, sent on hello
+ * and on change, capped at {@link MAX_CHATS}.
+ */
+
+export const DEVONE_SOURCE = 'devone';
+export const PASEO_SOURCE = 'paseo';
+
+/** Targets for `open` that are not a chat key. */
+export const PASEO_OPEN_NEW = 'new';
+export const PASEO_OPEN_ADD_PROJECT = 'add-project';
+export const PASEO_OPEN_SCHEDULES = 'schedules';
+export const PASEO_OPEN_SETTINGS = 'settings';
+export const PASEO_OPEN_HISTORY = 'history';
+
+export const PASEO_OPEN_SPECIAL_TARGETS = [
+  PASEO_OPEN_NEW,
+  PASEO_OPEN_ADD_PROJECT,
+  PASEO_OPEN_SCHEDULES,
+  PASEO_OPEN_SETTINGS,
+  PASEO_OPEN_HISTORY
+] as const;
+
+export const PASEO_CHAT_STATUSES = ['needs-input', 'working', 'done', 'idle'] as const;
+export type PaseoChatStatus = (typeof PASEO_CHAT_STATUSES)[number];
+
+export interface PaseoChat {
+  key: string;
+  title: string;
+  project: string;
+  branch: string;
+  provider: string;
+  /** Paseo's key for the chat's Git remote, `remote:host/owner/repo`; absent without one. */
+  repo?: string;
+  status: PaseoChatStatus;
+  /** ISO 8601 timestamp. */
+  updatedAt: string;
+}
+
+export type PaseoOpenTarget = string;
+
+export interface DevOneHelloMessage {
+  source: typeof DEVONE_SOURCE;
+  type: 'hello';
+}
+
+export interface DevOneOpenMessage {
+  source: typeof DEVONE_SOURCE;
+  type: 'open';
+  target: PaseoOpenTarget;
+}
+
+export type DevOneToPaseoMessage = DevOneHelloMessage | DevOneOpenMessage;
+
+export interface PaseoStateMessage {
+  source: typeof PASEO_SOURCE;
+  type: 'state';
+  connected: boolean;
+  activeKey: string | null;
+  chats: PaseoChat[];
+}
+
+/** Maximum number of chats in one `state` message. */
+export const MAX_CHATS = 50;
+
+/** How long ago, as short as the sidebar needs: "5m", "3h", "2d". */
+export function chatAge(updatedAt: string, now: number): string {
+  const minutes = Math.max(1, Math.floor((now - Date.parse(updatedAt)) / 60000) || 1);
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h`;
+  return `${Math.floor(minutes / (60 * 24))}d`;
+}
+
+/**
+ * `host/owner/repo` in lower case, from a repository's web address or Paseo's `remote:` project
+ * key, so the two can be compared. Null for anything else. Ports and `.git` are ignored.
+ */
+export function repositoryKey(value: string): string | null {
+  const address = value.startsWith('remote:')
+    ? `https://${value.slice('remote:'.length).split('#')[0]}`
+    : value;
+  if (!/^https?:\/\//i.test(address)) return null;
+  try {
+    const { hostname, pathname } = new URL(address);
+    const path = pathname.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '');
+    return path ? `${hostname}/${path}`.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The chats working in one of a project's repositories. */
+export function chatsInRepositories(
+  chats: readonly PaseoChat[],
+  webUrls: readonly string[]
+): PaseoChat[] {
+  const wanted = new Set(webUrls.map(repositoryKey).filter(Boolean));
+  return chats.filter((chat) => chat.repo && wanted.has(repositoryKey(chat.repo)));
+}
+
+/** `{ source: 'devone', type: 'hello' }`. */
+export function helloMessage(): DevOneHelloMessage {
+  return { source: DEVONE_SOURCE, type: 'hello' };
+}
+
+/** `{ source: 'devone', type: 'open', target }`, or null for an invalid target. */
+export function openMessage(target: unknown): DevOneOpenMessage | null {
+  if (!isPaseoOpenTarget(target)) return null;
+  return { source: DEVONE_SOURCE, type: 'open', target };
+}
+
+/** A chat key, or one of {@link PASEO_OPEN_SPECIAL_TARGETS}. */
+export function isPaseoOpenTarget(target: unknown): target is PaseoOpenTarget {
+  return typeof target === 'string' && target.trim().length > 0 && target.length <= 2048;
+}
+
+/** One of {@link PASEO_OPEN_SPECIAL_TARGETS}, or a key from `chats`. */
+export function isKnownOpenTarget(target: unknown, chats: readonly PaseoChat[]): boolean {
+  if (!isPaseoOpenTarget(target)) return false;
+  if ((PASEO_OPEN_SPECIAL_TARGETS as readonly string[]).includes(target)) return true;
+  return chats.some((chat) => chat.key === target);
+}
+
+/**
+ * Exact-origin match. `origin` is a serialized origin (`scheme://host[:port]`); `'*'` and
+ * `'null'` never match. Compared after {@link normalizeOrigin}.
+ */
+export function isAllowedOrigin(origin: string, allowedOrigins: readonly string[]): boolean {
+  const candidate = normalizeOrigin(origin);
+  if (!candidate) return false;
+  return allowedOrigins.some((allowed) => normalizeOrigin(allowed) === candidate);
+}
+
+/** Serialized origin, lowercase scheme+host, no trailing slash, no `'*'`, or null. */
+export function normalizeOrigin(origin: string): string | null {
+  if (typeof origin !== 'string') return null;
+  const trimmed = origin.trim();
+  if (!trimmed || trimmed === '*' || trimmed === 'null') return null;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (!url.hostname) return null;
+    return url.origin.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** A minimal `MessageEvent` shape, kept pure for tests. */
+export interface FrameMessageEvent {
+  origin: string;
+  /** `event.source`; must be the frame's `contentWindow`. */
+  source: unknown;
+  data: unknown;
+}
+
+/** The frame a DevOne page listens to. */
+export interface FrameIdentity {
+  /** `frame.contentWindow`. */
+  source: unknown;
+  /** The frame's origin. */
+  origin: string;
+}
+
+/**
+ * Validate a message received by DevOne from its frame. Rejects a bad origin, a `source`
+ * that isn't the frame, and any malformed payload. Returns null; never throws.
+ */
+export function parseFrameMessage(
+  event: FrameMessageEvent,
+  frame: FrameIdentity
+): PaseoStateMessage | null {
+  if (event == null || frame == null) return null;
+  // The message must come from the frame itself, from the frame's exact origin.
+  if (event.source == null || event.source !== frame.source) return null;
+  const frameOrigin = normalizeOrigin(frame.origin);
+  if (!frameOrigin) return null;
+  if (normalizeOrigin(event.origin) !== frameOrigin) return null;
+  return parsePaseoStateMessage(event.data);
+}
+
+/** Validate a `PaseoStateMessage` payload. Returns null; never throws. */
+export function parsePaseoStateMessage(data: unknown): PaseoStateMessage | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const message = data as Record<string, unknown>;
+  if (message.source !== PASEO_SOURCE) return null;
+  if (message.type !== 'state') return null;
+  if (typeof message.connected !== 'boolean') return null;
+  const activeKey = message.activeKey;
+  if (activeKey !== null && typeof activeKey !== 'string') return null;
+  if (typeof activeKey === 'string' && activeKey.length > 2048) return null;
+  if (!Array.isArray(message.chats)) return null;
+  const chats: PaseoChat[] = [];
+  for (const raw of message.chats.slice(0, MAX_CHATS)) {
+    if (!isPaseoChat(raw)) return null;
+    chats.push(raw);
+  }
+  return {
+    source: PASEO_SOURCE,
+    type: 'state',
+    connected: message.connected,
+    activeKey: activeKey ?? null,
+    chats
+  };
+}
+
+/** Validate one chat entry. */
+export function isPaseoChat(value: unknown): value is PaseoChat {
+  if (typeof value !== 'object' || value === null) return false;
+  const chat = value as Record<string, unknown>;
+  return (
+    isNonEmptyString(chat.key, 2048) &&
+    isString(chat.title) &&
+    isString(chat.project) &&
+    isString(chat.branch) &&
+    isString(chat.provider) &&
+    (chat.repo === undefined || isString(chat.repo)) &&
+    typeof chat.status === 'string' &&
+    (PASEO_CHAT_STATUSES as readonly string[]).includes(chat.status) &&
+    isIsoTimestamp(chat.updatedAt)
+  );
+}
+
+/** Build a `state` message; caps `chats` at {@link MAX_CHATS}. */
+export function paseoStateMessage(input: {
+  connected: boolean;
+  activeKey: string | null;
+  chats: readonly PaseoChat[];
+}): PaseoStateMessage {
+  return {
+    source: PASEO_SOURCE,
+    type: 'state',
+    connected: input.connected,
+    activeKey: input.activeKey,
+    chats: input.chats.slice(0, MAX_CHATS)
+  };
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+function isNonEmptyString(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= max;
+}
+
+function isIsoTimestamp(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 64) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time);
+}

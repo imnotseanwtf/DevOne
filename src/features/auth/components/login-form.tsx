@@ -1,5 +1,6 @@
 'use client';
 
+import { GithubTokenLink } from '@/features/git/components/github-token-link';
 import { Icons } from '@/components/icons';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
@@ -40,7 +41,7 @@ export function LoginForm({ oauthProviders, initialError }: LoginFormProps) {
         setError(result.error ?? 'Could not sign in');
         return;
       }
-      router.replace('/');
+      router.replace(result.redirectTo ?? '/');
       router.refresh();
     }
   });
@@ -117,6 +118,9 @@ export function LoginForm({ oauthProviders, initialError }: LoginFormProps) {
             }
           </form.Subscribe>
 
+          <form.Subscribe selector={(state) => state.values.provider}>
+            {(provider) => provider === 'github' && <GithubTokenLink />}
+          </form.Subscribe>
           <form.AppField
             name='token'
             children={(field) => (

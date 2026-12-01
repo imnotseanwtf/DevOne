@@ -8,13 +8,17 @@ import type { ParsedProjectInput } from '@/features/projects/schema';
 export async function listProjectsForUser(userId: string) {
   const projects = await getPrisma().project.findMany({
     where: { members: { some: { userId } } },
-    include: { _count: { select: { members: true } } },
+    include: {
+      _count: { select: { members: true } },
+      repositories: { select: { repository: { select: { webUrl: true } } } }
+    },
     orderBy: { updatedAt: 'desc' }
   });
 
-  return projects.map(({ _count, ...project }) => ({
+  return projects.map(({ _count, repositories, ...project }) => ({
     ...project,
-    memberCount: _count.members
+    memberCount: _count.members,
+    repositoryUrls: repositories.map((link) => link.repository.webUrl)
   }));
 }
 

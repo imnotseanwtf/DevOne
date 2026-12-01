@@ -1,5 +1,6 @@
-import { GitProvider, UserRole } from '@/generated/prisma/client';
+import { GitProvider, Prisma, UserRole, type User } from '@/generated/prisma/client';
 import { isDemoMode } from '@/lib/demo';
+import { getClerkConfig } from '@/lib/auth/clerk';
 import type { LoginResult } from '@/features/auth/schema';
 import { getAppUrl, getOAuthConfig } from '@/lib/auth/oauth';
 import { createSession } from '@/lib/auth/session';
@@ -13,6 +14,7 @@ import {
   isMembershipAllowed,
   normalizeGitLabBaseUrl,
   ProviderAuthenticationError,
+  type GitIdentity,
   type GitProviderId
 } from '@/lib/git/provider';
 
@@ -40,6 +42,26 @@ export interface TokenSignIn {
   /** Only OAuth sign-ins with expiring tokens have these; personal access tokens clear them. */
   refreshToken?: string | null;
   expiresAt?: Date | null;
+}
+
+export async function findProviderUser(
+  transaction: Prisma.TransactionClient,
+  provider: GitProvider,
+  { providerUserId, baseUrl }: Pick<GitIdentity, 'providerUserId' | 'baseUrl'>
+): Promise<User | null> {
+  const user = await transaction.user.findUnique({
+    where: { provider_providerUserId: { provider, providerUserId } }
+  });
+  if (
+    user &&
+    !(await transaction.gitConnection.findFirst({
+      where: { userId: user.id, provider, providerUserId, baseUrl },
+      select: { id: true }
+    }))
+  ) {
+    throw new Error('PROVIDER_HOST_MISMATCH');
+  }
+  return user;
 }
 
 /**
@@ -78,79 +100,88 @@ export async function signInWithToken({
       tokenExpiresAt: expiresAt
     };
 
-    const user = await getPrisma().$transaction(async (transaction) => {
-      const existing = await transaction.user.findUnique({
-        where: {
-          provider_providerUserId: {
-            provider: prismaProvider,
-            providerUserId: identity.providerUserId
-          }
+    const user = await getPrisma().$transaction(
+      async (transaction) => {
+        const existing = await findProviderUser(transaction, prismaProvider, identity);
+        const clerk = getClerkConfig();
+        if (clerk && !existing) throw new Error('CLERK_REQUIRED');
+        if (clerk && existing?.clerkIssuer === clerk.issuer && existing.clerkUserId) {
+          throw new Error('CLERK_LINKED');
         }
-      });
-      const userCount = existing ? 1 : await transaction.user.count();
+        const userCount = existing ? 1 : await transaction.user.count();
 
-      const registration = decideRegistration(
-        Boolean(existing),
-        userCount,
-        process.env.DEVONE_ALLOW_BOOTSTRAP === 'true',
-        process.env.DEVONE_ALLOW_REGISTRATION === 'true'
-      );
+        const registration = decideRegistration(
+          Boolean(existing),
+          userCount,
+          process.env.DEVONE_ALLOW_BOOTSTRAP === 'true',
+          process.env.DEVONE_ALLOW_REGISTRATION === 'true'
+        );
 
-      if (existing?.disabledAt) throw new Error('USER_DISABLED');
-      if (registration === 'bootstrap-disabled') throw new Error('BOOTSTRAP_DISABLED');
-      if (registration === 'registration-disabled') {
-        throw new Error('REGISTRATION_DISABLED');
-      }
-
-      const savedUser = await transaction.user.upsert({
-        where: {
-          provider_providerUserId: {
-            provider: prismaProvider,
-            providerUserId: identity.providerUserId
-          }
-        },
-        create: {
-          provider: prismaProvider,
-          providerUserId: identity.providerUserId,
-          username: identity.username,
-          name: identity.name,
-          avatarUrl: identity.avatarUrl,
-          role: registration === 'admin' ? UserRole.ADMIN : UserRole.MEMBER
-        },
-        update: {
-          username: identity.username,
-          name: identity.name,
-          avatarUrl: identity.avatarUrl,
-          lastLoginAt: new Date()
+        if (existing?.disabledAt) throw new Error('USER_DISABLED');
+        if (registration === 'bootstrap-disabled') throw new Error('BOOTSTRAP_DISABLED');
+        if (registration === 'registration-disabled') {
+          throw new Error('REGISTRATION_DISABLED');
         }
-      });
 
-      await transaction.gitConnection.upsert({
-        where: {
-          userId_provider_baseUrl: {
+        const savedUser = await transaction.user.upsert({
+          where: {
+            provider_providerUserId: {
+              provider: prismaProvider,
+              providerUserId: identity.providerUserId
+            }
+          },
+          create: {
+            provider: prismaProvider,
+            providerUserId: identity.providerUserId,
+            username: identity.username,
+            name: identity.name,
+            avatarUrl: identity.avatarUrl,
+            role: registration === 'admin' ? UserRole.ADMIN : UserRole.MEMBER
+          },
+          update: {
+            username: identity.username,
+            name: identity.name,
+            avatarUrl: identity.avatarUrl,
+            lastLoginAt: new Date()
+          }
+        });
+
+        await transaction.gitConnection.upsert({
+          where: {
+            userId_provider_baseUrl_providerUserId: {
+              providerUserId: identity.providerUserId,
+              userId: savedUser.id,
+              provider: prismaProvider,
+              baseUrl: identity.baseUrl
+            }
+          },
+          create: {
             userId: savedUser.id,
             provider: prismaProvider,
-            baseUrl: identity.baseUrl
-          }
-        },
-        create: {
-          userId: savedUser.id,
-          provider: prismaProvider,
-          providerUserId: identity.providerUserId,
-          baseUrl: identity.baseUrl,
-          ...tokenFields
-        },
-        update: { providerUserId: identity.providerUserId, ...tokenFields }
-      });
+            providerUserId: identity.providerUserId,
+            baseUrl: identity.baseUrl,
+            providerUsername: identity.username,
+            ...tokenFields
+          },
+          update: { providerUsername: identity.username, ...tokenFields }
+        });
 
-      return savedUser;
-    });
+        return savedUser;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+    );
 
     await createSession(user.id);
     return { ok: true };
   } catch (error) {
     if (error instanceof ProviderAuthenticationError) {
       return { ok: false, error: 'The provider rejected this token' };
+    }
+    if (error instanceof Error && error.message === 'CLERK_REQUIRED') {
+      return { ok: false, error: 'Sign in with Clerk' };
+    }
+    if (error instanceof Error && error.message === 'CLERK_LINKED') {
+      return { ok: false, error: 'This account signs in with Clerk' };
     }
     if (error instanceof Error && error.message === 'ORGANIZATION_NOT_ALLOWED') {
       return { ok: false, error: 'Your account is not in an organization allowed to use DevOne' };

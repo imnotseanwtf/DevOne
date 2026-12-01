@@ -11,4 +11,5 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export interface LoginResult {
   ok: boolean;
   error?: string;
+  redirectTo?: '/' | '/login/desktop';
 }

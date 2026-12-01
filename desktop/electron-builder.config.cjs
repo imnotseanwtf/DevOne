@@ -14,6 +14,10 @@ module.exports = {
   files: [
     'main.js',
     'database.js',
+    'paseo.js',
+    'theme-plugin/**',
+    'server-url.js',
+    'sign-in.js',
     'settings-preload.js',
     'splash-preload.js',
     'ui/**',

@@ -17,13 +17,57 @@ export const en = {
     owner: 'Owner',
     member: 'Member',
     admin: 'Administrator',
+    search: 'Search',
     yes: 'Yes',
     no: 'No',
     none: 'None',
     somethingWrong: 'Something went wrong. Try again.',
     ownersOnly: 'Only project owners can change this.'
   },
+  agents: {
+    notSetUpTitle: 'Remote access isn’t set up',
+    notSetUp:
+      'This DevOne can’t reach computers yet. Whoever runs it needs to set DEVONE_PASEO_WEB_URL (docs/agents.md). To run agents on this computer, use DevOne Desktop.',
+    remoteAccess: 'Remote access',
+    desktopDown: 'Agents didn’t start. Restart DevOne; the reason is in devone.log.',
+    device: {
+      title: 'Add a device',
+      intro: 'Control the agents on another computer. It connects through your relay.',
+      link: 'Pairing link',
+      linkHint:
+        'On that computer, open Paseo → Settings → Devices → Pair device, and copy the link.',
+      linkInvalid: 'Paste the whole pairing link. It contains “#offer=”.',
+      password: 'Password',
+      passwordHint: 'Only if that computer’s Paseo has one.',
+      add: 'Add device',
+      mine: 'Show my devices',
+      webDown: 'Paseo’s web page isn’t answering at {url}. Ask whoever runs this DevOne.'
+    },
+    newChat: 'New chat',
+    addProject: 'Add project',
+    schedules: 'Schedules',
+    projectGrid: 'DevOne project',
+    chatsLoading: 'Loading chats…',
+    chatsEmpty: 'No chats yet',
+    chatsNotConnected: 'Computer not connected',
+    chatsNoneInProject: 'No chats for this project',
+    chatsShowAll: 'Show all chats (+{count})',
+    chatsShowProject: 'Show only {project}',
+    remoteHint:
+      'Control the agents on this computer from DevOne on the web. This opens the pairing link and password.',
+    chatsUnavailable: 'Chats can’t be listed',
+    state: {
+      needsInput: 'Needs you',
+      working: 'Working',
+      done: 'Done'
+    },
+    settings: 'Agent settings',
+    history: 'Chat history',
+    frameTitle: 'Paseo agents',
+    checking: 'Looking for Paseo'
+  },
   nav: {
+    agents: 'Agents',
     dashboard: 'Dashboard',
     issues: 'Board',
     resources: 'Resources',
@@ -43,6 +87,7 @@ export const en = {
   },
   userMenu: {
     signedInAs: 'Signed in as @{username}',
+    preferences: 'Preferences',
     account: 'My account',
     router: 'Router',
     admin: 'Admin',
@@ -372,9 +417,46 @@ export const en = {
       empty: 'Nothing has happened yet.'
     }
   },
+  auth: {
+    clerk: {
+      continue: 'Continue with Clerk',
+      register: 'Create account',
+      legacy: 'Existing account? Sign in once to link it',
+      existing: 'I already use DevOne',
+      unknown: 'This Clerk account has no DevOne account linked to it.',
+      cancelled: 'Clerk sign-in was cancelled.',
+      expired: 'That Clerk sign-in link expired. Start again.',
+      disabled: 'This DevOne account is disabled.',
+      organization: 'Your account does not meet this installation’s Git organization requirements.',
+      registrationDisabled: 'Account creation is disabled for this installation.',
+      rateLimit: 'Too many sign-in attempts. Try again in 15 minutes.',
+      unavailable: 'Could not complete Clerk sign-in. Try again.',
+      conflict:
+        'This Clerk account or your DevOne account is already linked to a different account.'
+    },
+    desktop: {
+      open: 'Open DevOne Desktop',
+      description: 'Sign in to Desktop as @{username} on {server}.'
+    }
+  },
   account: {
     title: 'My account',
     description: 'Your profile, connected accounts, saved servers, sessions and preferences.',
+    simple: {
+      general: 'General',
+      account: 'Account',
+      project: 'Project',
+      agents: 'Agents',
+      router: 'AI router',
+      git: 'GitHub and GitLab',
+      devices: 'Signed-in devices',
+      manage: 'Manage',
+      open: 'Open',
+      fromWeb: 'Control this computer from the web',
+      providers: 'Providers',
+      appearance: 'Chat appearance',
+      all: 'All agent settings'
+    },
     tabs: {
       profile: 'Profile',
       connections: 'Connected accounts',
@@ -383,17 +465,33 @@ export const en = {
       ai: 'AI keys',
       preferences: 'Preferences'
     },
+    clerk: {
+      title: 'Clerk sign-in',
+      link: 'Link Clerk account',
+      description: 'Link Clerk to sign in with your existing DevOne account.',
+      linked: 'Clerk is linked to this DevOne account.'
+    },
     profile: {
       signedInWith: 'Signed in with {provider}',
       role: 'Role',
       memberSince: 'Member since',
       lastSignIn: 'Last sign-in',
       projects: 'Projects',
+      clerkSnapshot: 'Your DevOne profile was saved when you set up your account.',
       fromProvider: 'Your name and picture come from {provider} and update when you sign in.'
     },
     connections: {
       description:
         'GitHub and GitLab accounts DevOne reads repositories, branches and pipelines with.',
+      empty: 'No Git accounts connected. Paste a token to link repositories and view pipelines.',
+      noToken: 'No token',
+      pasteToken: 'Paste token',
+      pasteTitle: 'Paste a token for {host}',
+      removeToken: 'Remove token',
+      removeTokenTitle: 'Remove this token?',
+      removeTokenDescription:
+        'Repositories stay linked. Git and pipelines stop working for everyone using this connection until you paste a new token.',
+      deleteConnection: 'Delete connection',
       signInAccount: 'Sign-in account',
       oauth: 'Signed in with OAuth',
       token: 'Personal access token',
@@ -407,6 +505,7 @@ export const en = {
       provider: 'Provider',
       gitlabUrl: 'GitLab URL',
       accessToken: 'Access token',
+      generateGithub: 'Generate a token on GitHub',
       tokenHint: 'GitHub: repo and read:org scopes. GitLab: api and read_user scopes.',
       connected: 'Connected @{username}',
       replaced: 'Token replaced',
@@ -446,9 +545,13 @@ export const en = {
       languageHint: 'Used for menus and pages across DevOne.',
       theme: 'Theme',
       themeHint: 'Light or dark mode, and the colour theme. Saved in this browser.',
+      font: 'Font',
+      fontHint: 'For DevOne’s pages. The chat’s own font is under Agent settings → Appearance.',
+      fontDefault: 'Theme’s font',
       terminalFontSize: 'Terminal font size',
       startPage: 'Start page',
       startPageHint: 'Where DevOne opens after you sign in.',
+      startAgents: 'Agents',
       startProjects: 'Projects',
       startDashboard: 'Dashboard',
       saved: 'Preferences saved'

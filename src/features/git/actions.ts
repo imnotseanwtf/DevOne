@@ -61,7 +61,7 @@ export async function linkRepositoryAction(input: unknown): Promise<GitActionRes
   } catch (error) {
     if (error instanceof RepositoryAccessError) return { ok: false, error: 'Repository not found' };
     if (error instanceof ProviderAuthenticationError) {
-      return { ok: false, error: 'Your stored token was rejected. Sign in again.' };
+      return { ok: false, error: 'Add a new token under My account → Connected accounts.' };
     }
     return { ok: false, error: 'Could not link the repository' };
   }
@@ -124,7 +124,7 @@ export async function linkRepositoryToNewProjectAction(input: unknown): Promise<
   } catch (error) {
     if (error instanceof RepositoryAccessError) return { ok: false, error: 'Repository not found' };
     if (error instanceof ProviderAuthenticationError) {
-      return { ok: false, error: 'Your stored token was rejected. Sign in again.' };
+      return { ok: false, error: 'Add a new token under My account → Connected accounts.' };
     }
     return { ok: false, error: 'Could not create the project from this repository' };
   }
@@ -145,6 +145,9 @@ export async function listAllProviderRepositoriesAction(): Promise<LinkableRepos
           const repos = await listProviderRepositories(user.id, connection.id).catch(() => []);
           return repos.map((repository) => ({
             connectionId: connection.id,
+            accountLabel: connection.providerUsername
+              ? '@' + connection.providerUsername
+              : '#' + connection.providerUserId,
             providerRepositoryId: repository.providerRepositoryId,
             fullName: repository.fullName
           }));
@@ -183,7 +186,7 @@ export async function listRepositoryTreeAction(input: unknown): Promise<Reposito
     return { ok: true, entries };
   } catch (error) {
     if (error instanceof ProviderAuthenticationError) {
-      return { ok: false, error: 'Your stored token was rejected. Sign in again.' };
+      return { ok: false, error: 'Add a new token under My account → Connected accounts.' };
     }
     return { ok: false, error: 'Could not read this folder' };
   }
@@ -210,7 +213,7 @@ export async function readRepositoryFileAction(input: unknown): Promise<Reposito
     return { ok: true, file };
   } catch (error) {
     if (error instanceof ProviderAuthenticationError) {
-      return { ok: false, error: 'Your stored token was rejected. Sign in again.' };
+      return { ok: false, error: 'Add a new token under My account → Connected accounts.' };
     }
     return { ok: false, error: 'Could not open this file on this branch' };
   }

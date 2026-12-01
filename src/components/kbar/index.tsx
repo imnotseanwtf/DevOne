@@ -8,9 +8,9 @@ import RenderResults from './render-result';
 import useThemeSwitching from './use-theme-switching';
 import { useFilteredNavGroups } from '@/hooks/use-nav';
 
-export default function KBar({ children }: { children: React.ReactNode }) {
+export default function KBar({ children, agents }: { children: React.ReactNode; agents: boolean }) {
   const router = useRouter();
-  const filteredGroups = useFilteredNavGroups(navGroups);
+  const filteredGroups = useFilteredNavGroups(navGroups, { agents });
 
   // These action are for the navigation
   const actions = useMemo(() => {

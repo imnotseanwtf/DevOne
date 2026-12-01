@@ -21,7 +21,7 @@ password portion of both database URLs; keep `POSTGRES_PASSWORD` as the unencode
 Bootstrap the first administrator explicitly:
 
 1. Set `DEVONE_ALLOW_BOOTSTRAP=true`.
-2. Start DevOne and complete one provider login.
+2. Start DevOne and sign in with GitHub or GitLab. If Clerk is configured, choose **Continue with Clerk**, then **Create account**.
 3. Set `DEVONE_ALLOW_BOOTSTRAP=false` and restart the web service.
 
 Bootstrap and new-user registration both default to disabled, so an internet visitor cannot claim
@@ -31,7 +31,7 @@ Optional controls:
 
 - `DEVONE_AUTH_PROVIDERS`: comma-separated `github,gitlab` values.
 - `DEVONE_ALLOW_BOOTSTRAP`: temporarily permits the first login to become administrator.
-- `DEVONE_ALLOW_REGISTRATION`: permits additional valid provider users; defaults to `false`.
+- `DEVONE_ALLOW_REGISTRATION`: allows additional eligible users to register. Defaults to `false`.
 - `DEVONE_TRUST_PROXY`: set `true` only when the reverse proxy overwrites `X-Forwarded-For`.
 - `DEVONE_POSTGRES_PORT` and `DEVONE_REDIS_PORT`: localhost-bound development ports.
 
@@ -87,9 +87,54 @@ When `DATABASE_URL` is pooled (Neon's host ends in `-pooler`), also set `DATABAS
 `DIRECT_URL`) to the direct connection string. Migrations use it; the app keeps the pooled one.
 Neon's Vercel integration sets `DATABASE_URL_UNPOOLED` for you.
 
+## Upgrade and rollback
+
+Back up PostgreSQL and `DEVONE_ENCRYPTION_KEY` before upgrading. An older release can run against
+the migrated database until the first Clerk-only user is created or a stored Git token is removed.
+If either change occurred, restore the backup before rolling back to an older release.
+
+## Sign in with Clerk (optional)
+
+1. Create a Clerk application and enable the sign-in methods your users should have, such as GitHub.
+2. In the Clerk dashboard, create a confidential OAuth application. Set the redirect URI to
+   `<DEVONE_APP_URL>/api/auth/clerk/callback`, allow the `openid profile` scopes, and enable the consent screen.
+3. Set these runtime variables, deploy the upgraded server and apply migrations.
+
+   ```dotenv
+   DEVONE_APP_URL=https://devone.example.com
+   DEVONE_CLERK_ISSUER=https://clerk.example.com
+   DEVONE_CLERK_CLIENT_ID=
+   DEVONE_CLERK_CLIENT_SECRET=
+   ```
+
+   The issuer is the Clerk instance's **Frontend API URL** origin. Use the canonical HTTPS web
+   address for `DEVONE_APP_URL`. The included Compose stack passes these settings to the web
+   container. [Clerk OAuth setup](https://clerk.com/docs/guides/configure/auth-strategies/oauth/single-sign-on)
+
+4. Before enabling Clerk on an existing installation, have existing users sign in and keep their
+   browser sessions open. After enabling Clerk, use each active session to go to **My account → Profile → Link Clerk account**, complete the Clerk prompt,
+   then test **Continue with Clerk** in a fresh browser session. Linking keeps the account's role,
+   projects and connected repositories. Other existing users follow the same steps.
+
+**Create account** follows the normal bootstrap and registration settings. If your installation
+requires GitHub organization or GitLab group membership, Clerk-only registration is unavailable.
+Existing linked users must keep the original Git connection and a token that can read membership.
+Complete Clerk linking before changing the sign-in GitLab URL. The original GitLab host is part
+of the DevOne sign-in identity.
+
+A configured Clerk installation accepts only Clerk for new sign-ins. Changing the Clerk instance
+requires relinking from an existing authenticated session. Keep the old instance available for recovery of Clerk-only accounts, which have no
+Git sign-in. To recover legacy sign-in after a Clerk configuration problem, unset the Clerk
+variables and restart the web service. Clerk-only users need their configured Clerk instance to
+sign in again.
+
+Blocking a person in Clerk leaves their current DevOne sessions active. Also disable their
+account in **DevOne Admin** to revoke those sessions and prevent further sign-in.
+
 ## Sign in with GitHub or GitLab (optional)
 
-The login page always accepts a personal access token. To also show **Continue with GitHub**
+The login page accepts a personal access token when Clerk is off. With Clerk on, an existing
+DevOne account can use Git sign-in to link Clerk. To also show **Continue with GitHub**
 and **Continue with GitLab**, register an OAuth app with each provider and set:
 
 ```dotenv
@@ -109,7 +154,7 @@ DEVONE_GITLAB_OAUTH_URL=https://gitlab.com
 - **GitLab:** User or group Settings → Applications (or Admin → Applications on a self-hosted
   instance). Use `https://<devone>/api/auth/gitlab/callback` as the redirect URI, tick
   *Confidential*, and select the `api` and `read_user` scopes. Set `DEVONE_GITLAB_OAUTH_URL` to
-  your instance for self-hosted GitLab; it must also pass `DEVONE_GITLAB_ALLOWED_HOSTS`.
+  your instance for self-hosted GitLab. `DEVONE_GITLAB_ALLOWED_HOSTS` is currently unenforced.
 
 A button appears only when its client ID, secret and `DEVONE_APP_URL` are all set. OAuth sign-ins
 follow the same organization, bootstrap and registration rules as tokens, and the issued token is
@@ -174,8 +219,8 @@ one (no input or output for an hour) closes, as does one whose browser tab has b
   linked repositories and their production branch, DevOps controls (who may use the terminal,
   allowed SSH hosts, branches hidden from the pipeline lists) and, for owners, the project's
   activity log. Only owners can change anything.
-- **My account** (click your username): profile, connected GitHub/GitLab accounts (replace a token,
-  connect another account, remove one), saved SSH servers across projects (rename, reset the
+- **My account** (click your username): profile, Clerk linking, connected GitHub/GitLab accounts
+  (paste, replace or remove a token), saved SSH servers across projects (rename, reset the
   pinned host key, remove), sessions (sign out other devices) and preferences: language, theme,
   terminal font size and start page.
 - **Admin** (administrators only): change roles, disable or enable people (disabling signs them

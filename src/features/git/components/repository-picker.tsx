@@ -16,6 +16,7 @@ import { useId, useState } from 'react';
 
 export interface PickerRepository {
   connectionId: string;
+  accountLabel?: string;
   providerRepositoryId: string;
   fullName: string;
 }
@@ -96,7 +97,7 @@ export function RepositoryPicker({
                   <CommandItem
                     key={optionValue}
                     value={optionValue}
-                    keywords={[repository.fullName]}
+                    keywords={[repository.fullName, repository.accountLabel ?? '']}
                     onSelect={(next) => {
                       onChange(next);
                       setOpen(false);
@@ -109,6 +110,11 @@ export function RepositoryPicker({
                       )}
                     />
                     <span className='truncate'>{repository.fullName}</span>
+                    {repository.accountLabel && (
+                      <span className='text-muted-foreground ml-auto text-xs'>
+                        {repository.accountLabel}
+                      </span>
+                    )}
                   </CommandItem>
                 );
               })}

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useRouterLink } from '@/features/ai-router/use-router-link';
 import { z } from 'zod';
 import { Icons } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
@@ -64,6 +65,7 @@ export function AiGatewayPanel({
   providerId
 }: AiGatewayPanelProps) {
   const t = useT();
+  const link = useRouterLink();
   const { data } = useSuspenseQuery(gatewayAdminQueryOptions(userId));
   const provider = data.providers.find((item) => item.id === providerId);
   return (
@@ -80,7 +82,9 @@ export function AiGatewayPanel({
       ) : providerId ? (
         <div className='space-y-5'>
           <Link
-            href='/router?tab=providers'
+            href={link.href('tab=providers')}
+            replace={link.replace}
+            prefetch={link.prefetch}
             className='inline-flex items-center gap-2 text-sm hover:underline'
           >
             <Icons.chevronLeft className='size-4' /> {t('aiRouter.workspace.backProviders')}

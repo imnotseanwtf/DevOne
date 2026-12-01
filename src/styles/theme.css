@@ -3,6 +3,7 @@
 @import './themes/discord.css';
 @import './themes/supabase.css';
 @import './themes/vercel.css';
+@import './themes/devone.css';
 @import './themes/mono.css';
 @import './themes/notebook.css';
 @import './themes/light-green.css';
@@ -16,6 +17,12 @@ body {
 
 :root {
   --header-height: calc(var(--spacing, 0.25rem) * 12 + 1px);
+}
+
+/* The font chosen in Preferences replaces the theme's. */
+html[data-font='jetbrains'] body {
+  --font-sans: var(--font-jetbrains-mono), monospace;
+  --font-mono: var(--font-jetbrains-mono), monospace;
 }
 
 /* Apply theme fonts to body for all themes */

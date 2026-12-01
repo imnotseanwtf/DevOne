@@ -1749,9 +1749,15 @@ assert.equal(droppedFolderPath('Design', 'Designs'), 'Designs/Design');
     ...DEFAULT_PREFERENCES,
     locale: 'fil'
   });
+  assert.equal(readPreferences({ font: 'jetbrains' }).font, 'jetbrains');
+  assert.equal(readPreferences({ font: 'comic' }).font, 'default');
   assert.equal(startPath({ ...DEFAULT_PREFERENCES, startPage: 'dashboard' }, 'p1'), '/projects/p1');
   assert.equal(startPath({ ...DEFAULT_PREFERENCES, startPage: 'dashboard' }, null), '/projects');
-  assert.equal(startPath(DEFAULT_PREFERENCES, 'p1'), '/projects');
+  assert.equal(startPath(DEFAULT_PREFERENCES, 'p1'), '/agents');
+  assert.equal(startPath(DEFAULT_PREFERENCES, null), '/agents');
+  // Agents is off in the public demo, which keeps opening on the project list.
+  assert.equal(startPath(DEFAULT_PREFERENCES, 'p1', false), '/projects');
+  assert.equal(startPath({ ...DEFAULT_PREFERENCES, startPage: 'projects' }, 'p1'), '/projects');
 
   const { describeUserAgent } = await import('../src/lib/user-agent');
   assert.deepEqual(

@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Paseo's source has its own styles. */
+@source not '../../paseo';
 
 @import 'tw-animate-css';
 
@@ -10,6 +12,93 @@
 @custom-variant data-vertical (&[data-orientation='vertical']);
 
 @import './theme.css';
+
+/* Inside Settings: one plain list, without cards, repeated titles or explanations. Full pages
+   keep them. */
+.settings-content [data-slot='card'] {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+  padding-block: 0;
+  overflow: visible;
+}
+.settings-content
+  :is([data-slot='card-header'], [data-slot='card-content'], [data-slot='card-footer']) {
+  padding-inline: 0;
+}
+.settings-content [data-slot='card-description']:not([data-keep]),
+.settings-content :is([data-slot='field-description'], [data-hint], [data-repeat]) {
+  display: none;
+}
+/* One setting per row: its name on the left, its control on the right. */
+.settings-content .settings-rows [data-slot='field'] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+.settings-content .settings-rows [data-slot='field'] > [data-slot='field-label'] {
+  width: auto;
+  flex: 1;
+}
+.settings-content .settings-rows [data-slot='field'] > div:not([data-slot]) {
+  width: auto;
+}
+.settings-content
+  .settings-rows
+  [data-slot='field']
+  > :is(input, textarea, [data-slot='select-trigger']) {
+  width: 16rem;
+  max-width: 60%;
+}
+/* Tabs above already draw this line. */
+.settings-content .settings-rows.under-tabs > [data-slot='field']:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.settings-content .settings-rows [data-slot='field-error'] {
+  width: 100%;
+  text-align: right;
+}
+
+/* DevOne Desktop lays its window buttons over the page. On the web all of this measures zero. */
+:root {
+  --titlebar-height: env(titlebar-area-height, 0px);
+}
+/* Moves the window. Everything clickable stays clickable. */
+.titlebar-strip,
+.app-drag,
+.app-titlebar {
+  -webkit-app-region: drag;
+}
+.titlebar-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: env(titlebar-area-width, 0px);
+  height: var(--titlebar-height);
+}
+/* A bar that reaches the top right corner keeps clear of the window buttons. */
+.app-titlebar {
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+}
+:where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  [role='button'],
+  [role='dialog'],
+  [role='menu'],
+  [role='listbox'],
+  [data-sonner-toast]
+) {
+  -webkit-app-region: no-drag;
+}
 
 @layer base {
   * {

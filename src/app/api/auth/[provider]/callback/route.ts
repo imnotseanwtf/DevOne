@@ -1,4 +1,6 @@
+import { getClerkConfig } from '@/lib/auth/clerk';
 import { providerIsEnabled, signInWithToken } from '@/features/auth/service';
+import { afterSignInPath } from '@/lib/auth/desktop-login';
 import {
   exchangeOAuthCode,
   getAppUrl,
@@ -23,6 +25,7 @@ function sameValue(a: string, b: string) {
  * goes through the same sign-in as a pasted personal access token.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ provider: string }> }) {
+  if (getClerkConfig()) return NextResponse.redirect(new URL('/login', request.url));
   const { provider } = await params;
   const url = new URL(request.url);
   const back = (error: string) =>
@@ -67,5 +70,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ prov
     expiresAt: tokens.expiresAt
   });
   if (!result.ok) return back(result.error ?? `Could not sign in with ${name}`);
-  return NextResponse.redirect(new URL('/', request.url));
+  return NextResponse.redirect(new URL(await afterSignInPath(), appUrl));
 }

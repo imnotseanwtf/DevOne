@@ -41,6 +41,7 @@ export interface FabProject {
   name: string;
   issuePrefix: string;
   memberCount: number;
+  repositoryUrls: string[];
 }
 
 /** Stays inside the current module when one is open; otherwise lands on issues. */
@@ -50,15 +51,21 @@ function projectPath(pathname: string, projectId: string): string {
   return `/projects/${projectId}`;
 }
 
-export function ProjectSwitcherMenu({ projects }: { projects: FabProject[] }) {
+interface ProjectSwitcherProps {
+  projects: FabProject[];
+  /** The project still chosen on pages whose address names none. */
+  selectedId?: string | null;
+}
+
+export function ProjectSwitcherMenu(props: ProjectSwitcherProps) {
   return (
     <Suspense>
-      <MenuInner projects={projects} />
+      <MenuInner {...props} />
     </Suspense>
   );
 }
 
-function MenuInner({ projects }: { projects: FabProject[] }) {
+function MenuInner({ projects, selectedId }: ProjectSwitcherProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useParams();
@@ -70,7 +77,7 @@ function MenuInner({ projects }: { projects: FabProject[] }) {
   const [switching, startSwitch] = useTransition();
 
   const routeProjectId = typeof params.projectId === 'string' ? params.projectId : null;
-  const active = projects.find((project) => project.id === routeProjectId) ?? null;
+  const active = projects.find((project) => project.id === (routeProjectId ?? selectedId)) ?? null;
 
   function goToProject(projectId: string) {
     startSwitch(() => router.push(projectPath(pathname, projectId)));

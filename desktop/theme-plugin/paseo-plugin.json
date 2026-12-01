@@ -1,0 +1,6 @@
+{
+  "id": "devone",
+  "requirements": {
+    "paseo": ">=0.16.0"
+  }
+}

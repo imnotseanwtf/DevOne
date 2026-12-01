@@ -17,5 +17,7 @@ Security fixes go into the latest release and the `main` branch.
 
 - Generate `DEVONE_ENCRYPTION_KEY` with `openssl rand -base64 32` and keep it secret. It encrypts every stored token and credential.
 - Serve DevOne over HTTPS.
-- Leave `DEVONE_ALLOW_REGISTRATION` off unless you want anyone with a valid token to sign in, or restrict sign-in with `DEVONE_GITHUB_ALLOWED_ORGS` / `DEVONE_GITLAB_ALLOWED_GROUPS`.
+- Leave `DEVONE_ALLOW_REGISTRATION` off unless you want eligible users to create accounts. Use `DEVONE_GITHUB_ALLOWED_ORGS` and `DEVONE_GITLAB_ALLOWED_GROUPS` to restrict DevOne by Git membership.
+- Keep your Clerk OAuth client secret in the server environment. DevOne links identities by Clerk issuer and user ID. Disable an account in DevOne Admin to revoke its DevOne sessions when you block the person in Clerk.
+- Desktop sign-in uses a short-lived, single-use code tied to the app's local PKCE verifier. Give remote servers their own HTTPS origin. Configure reverse-proxy access logs to omit query strings on sign-in callback routes.
 - Keep the SSH host allowlist as narrow as you can.

@@ -4,6 +4,16 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- Desktop remembers a DevOne server URL and signs in through the system browser. Web and Desktop open the same workspace.
+- Self-hosted installations can enable Clerk and link existing DevOne accounts from **My account**.
+- **Connected accounts** can clear a Git token and retain its linked repositories and issue links. Pasting a replacement restores Git access.
+
+### Fixed
+
+- Legacy GitLab sign-in requires a connection on the original user's GitLab host.
+
 ## [1.2.0] - 2026-11-18
 
 ### Added

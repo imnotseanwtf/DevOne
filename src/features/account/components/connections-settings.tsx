@@ -21,27 +21,38 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
+import { GithubTokenLink } from '@/features/git/components/github-token-link';
 import { Icons } from '@/components/icons';
-import { connectAccountAction, removeConnectionAction } from '@/features/account/actions';
+import {
+  clearConnectionTokenAction,
+  connectAccountAction,
+  removeConnectionAction
+} from '@/features/account/actions';
+import type { AccountConnection } from '@/features/account/service';
+import { useAppForm } from '@/lib/form';
 import { useT } from '@/i18n/client';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
-export interface ConnectionSummary {
-  id: string;
-  provider: 'GITHUB' | 'GITLAB';
-  providerUserId: string;
-  baseUrl: string;
-  kind: 'oauth' | 'token';
-  repositoryCount: number;
-  isSignIn: boolean;
-}
+type ConnectionSummary = Pick<
+  AccountConnection,
+  | 'id'
+  | 'provider'
+  | 'providerUserId'
+  | 'providerUsername'
+  | 'baseUrl'
+  | 'kind'
+  | 'repositoryCount'
+  | 'isSignIn'
+  | 'hasToken'
+  | 'canRemoveToken'
+>;
 
 type TokenDialog = { mode: 'add' } | { mode: 'replace'; connection: ConnectionSummary } | null;
+
+const accountLabel = (c: ConnectionSummary) =>
+  `${c.providerUsername ? '@' + c.providerUsername : '#' + c.providerUserId} · ${hostOf(c.baseUrl)}`;
 
 const hostOf = (baseUrl: string) => {
   try {
@@ -51,10 +62,20 @@ const hostOf = (baseUrl: string) => {
   }
 };
 
-export function ConnectionsSettings({ connections }: { connections: ConnectionSummary[] }) {
+export function ConnectionsSettings({
+  connections,
+  promptForToken,
+  clerkOnly
+}: {
+  connections: ConnectionSummary[];
+  promptForToken?: boolean;
+  clerkOnly?: boolean;
+}) {
   const t = useT();
   const router = useRouter();
-  const [dialog, setDialog] = useState<TokenDialog>(null);
+  const [dialog, setDialog] = useState<TokenDialog>(
+    promptForToken && !connections.some((c) => c.hasToken) ? { mode: 'add' } : null
+  );
   const [removing, setRemoving] = useState<ConnectionSummary | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -65,48 +86,72 @@ export function ConnectionsSettings({ connections }: { connections: ConnectionSu
         <CardDescription>{t('account.connections.description')}</CardDescription>
       </CardHeader>
       <CardContent className='space-y-4'>
-        <ul className='divide-border divide-y rounded-md border'>
-          {connections.map((connection) => (
-            <li key={connection.id} className='flex flex-wrap items-center gap-3 p-3'>
-              {connection.provider === 'GITHUB' ? (
-                <Icons.github className='size-5' />
-              ) : (
-                <Icons.gitlab className='size-5' />
-              )}
-              <div className='min-w-0 flex-1'>
-                <p className='flex flex-wrap items-center gap-2 text-sm font-medium'>
-                  {hostOf(connection.baseUrl)}
-                  {connection.isSignIn && (
-                    <Badge variant='secondary'>{t('account.connections.signInAccount')}</Badge>
+        {connections.length === 0 ? (
+          <p className='text-muted-foreground text-sm'>{t('account.connections.empty')}</p>
+        ) : (
+          <ul className='divide-border divide-y rounded-md border'>
+            {connections.map((connection) => (
+              <li key={connection.id} className='flex flex-wrap items-center gap-3 p-3'>
+                {connection.provider === 'GITHUB' ? (
+                  <Icons.github className='size-5' />
+                ) : (
+                  <Icons.gitlab className='size-5' />
+                )}
+                <div className='min-w-0 flex-1'>
+                  <p className='flex flex-wrap items-center gap-2 text-sm font-medium'>
+                    {accountLabel(connection)}
+                    {connection.isSignIn && !clerkOnly && (
+                      <Badge variant='secondary'>{t('account.connections.signInAccount')}</Badge>
+                    )}
+                  </p>
+                  <p className='text-muted-foreground text-xs'>
+                    {!connection.hasToken
+                      ? t('account.connections.noToken')
+                      : connection.kind === 'oauth'
+                        ? `${t('account.connections.oauth')} · ${t('account.connections.expires')}`
+                        : t('account.connections.token')}{' '}
+                    · {t('account.connections.repositories', { count: connection.repositoryCount })}
+                  </p>
+                </div>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => setDialog({ mode: 'replace', connection })}
+                >
+                  {t(
+                    connection.hasToken
+                      ? 'account.connections.replaceToken'
+                      : 'account.connections.pasteToken'
                   )}
-                </p>
-                <p className='text-muted-foreground text-xs'>
-                  {connection.kind === 'oauth'
-                    ? `${t('account.connections.oauth')} · ${t('account.connections.expires')}`
-                    : t('account.connections.token')}{' '}
-                  · {t('account.connections.repositories', { count: connection.repositoryCount })}
-                </p>
-              </div>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => setDialog({ mode: 'replace', connection })}
-              >
-                <Icons.refresh /> {t('account.connections.replaceToken')}
-              </Button>
-              <Button
-                variant='ghost'
-                size='icon'
-                aria-label={t('common.remove')}
-                title={connection.isSignIn ? t('account.connections.cannotRemove') : undefined}
-                disabled={connection.isSignIn}
-                onClick={() => setRemoving(connection)}
-              >
-                <Icons.trash />
-              </Button>
-            </li>
-          ))}
-        </ul>
+                </Button>
+                {connection.hasToken ? (
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    disabled={!connection.canRemoveToken || pending}
+                    title={
+                      !connection.canRemoveToken ? t('account.connections.cannotRemove') : undefined
+                    }
+                    onClick={() => setRemoving(connection)}
+                  >
+                    {t('account.connections.removeToken')}
+                  </Button>
+                ) : (
+                  !connection.isSignIn && (
+                    <Button
+                      variant='ghost'
+                      size='sm'
+                      disabled={pending}
+                      onClick={() => setRemoving(connection)}
+                    >
+                      {t('account.connections.deleteConnection')}
+                    </Button>
+                  )
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
         <Button variant='outline' onClick={() => setDialog({ mode: 'add' })}>
           <Icons.add /> {t('account.connections.add')}
         </Button>
@@ -127,11 +172,22 @@ export function ConnectionsSettings({ connections }: { connections: ConnectionSu
       <AlertDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('account.connections.removeTitle')}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t(
+                removing?.hasToken
+                  ? 'account.connections.removeTokenTitle'
+                  : 'account.connections.removeTitle'
+              )}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {t('account.connections.removeDescription', {
-                count: removing?.repositoryCount ?? 0
-              })}
+              {t(
+                removing?.hasToken
+                  ? 'account.connections.removeTokenDescription'
+                  : 'account.connections.removeDescription',
+                {
+                  count: removing?.repositoryCount ?? 0
+                }
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -144,13 +200,20 @@ export function ConnectionsSettings({ connections }: { connections: ConnectionSu
                 setRemoving(null);
                 if (!connection) return;
                 startTransition(async () => {
-                  const result = await removeConnectionAction({ connectionId: connection.id });
+                  const action = connection.hasToken
+                    ? clearConnectionTokenAction
+                    : removeConnectionAction;
+                  const result = await action({ connectionId: connection.id });
                   if (!result.ok) toast.error(result.error);
                   else router.refresh();
                 });
               }}
             >
-              {t('common.remove')}
+              {t(
+                removing?.hasToken
+                  ? 'account.connections.removeToken'
+                  : 'account.connections.deleteConnection'
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -170,98 +233,118 @@ function TokenDialogForm({
 }) {
   const t = useT();
   const replacing = dialog.mode === 'replace' ? dialog.connection : null;
-  const [provider, setProvider] = useState<'github' | 'gitlab'>(
-    replacing?.provider === 'GITLAB' ? 'gitlab' : 'github'
-  );
-  const [gitlabBaseUrl, setGitlabBaseUrl] = useState(
-    replacing?.provider === 'GITLAB' ? replacing.baseUrl : 'https://gitlab.com'
-  );
-  const [token, setToken] = useState('');
   const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
+  const form = useAppForm({
+    defaultValues: {
+      provider: (replacing?.provider === 'GITLAB' ? 'gitlab' : 'github') as 'github' | 'gitlab',
+      gitlabBaseUrl: replacing?.provider === 'GITLAB' ? replacing.baseUrl : 'https://gitlab.com',
+      token: ''
+    },
+    onSubmit: async ({ value }) => {
+      setError(undefined);
+      const result = await connectAccountAction({ ...value, connectionId: replacing?.id });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      form.reset();
+      onDone(
+        result.replaced
+          ? t('account.connections.replaced')
+          : t('account.connections.connected', { username: result.username })
+      );
+    }
+  });
+  function close() {
+    form.reset();
+    onClose();
+  }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent className='sm:max-w-md'>
         <form
-          className='space-y-4'
+          className='flex flex-col gap-4'
           autoComplete='off'
           onSubmit={(event) => {
             event.preventDefault();
-            setError(undefined);
-            startTransition(async () => {
-              const result = await connectAccountAction({
-                provider,
-                token,
-                gitlabBaseUrl: provider === 'gitlab' ? gitlabBaseUrl : undefined
-              });
-              if (!result.ok) {
-                setError(result.error);
-                return;
-              }
-              onDone(
-                result.replaced
-                  ? t('account.connections.replaced')
-                  : t('account.connections.connected', { username: result.username })
-              );
-            });
+            void form.handleSubmit();
           }}
         >
           <DialogHeader>
             <DialogTitle>
               {replacing
-                ? t('account.connections.replaceTitle', { host: hostOf(replacing.baseUrl) })
+                ? t(
+                    replacing.hasToken
+                      ? 'account.connections.replaceTitle'
+                      : 'account.connections.pasteTitle',
+                    { host: accountLabel(replacing) }
+                  )
                 : t('account.connections.addTitle')}
             </DialogTitle>
             <DialogDescription>
               {replacing
-                ? t('account.connections.replaceHint')
+                ? `${t('account.connections.replaceHint')} ${t('account.connections.tokenHint')}`
                 : t('account.connections.tokenHint')}
             </DialogDescription>
           </DialogHeader>
-          {!replacing && (
-            <div className='space-y-2'>
-              <Label htmlFor='connection-provider'>{t('account.connections.provider')}</Label>
-              <NativeSelect
-                id='connection-provider'
-                value={provider}
-                onChange={(event) => setProvider(event.target.value as 'github' | 'gitlab')}
-              >
-                <option value='github'>GitHub</option>
-                <option value='gitlab'>GitLab</option>
-              </NativeSelect>
-            </div>
-          )}
-          {provider === 'gitlab' && !replacing && (
-            <div className='space-y-2'>
-              <Label htmlFor='connection-gitlab-url'>{t('account.connections.gitlabUrl')}</Label>
-              <Input
-                id='connection-gitlab-url'
-                value={gitlabBaseUrl}
-                onChange={(event) => setGitlabBaseUrl(event.target.value)}
-              />
-            </div>
-          )}
-          <div className='space-y-2'>
-            <Label htmlFor='connection-token'>{t('account.connections.accessToken')}</Label>
-            <Input
-              id='connection-token'
-              type='password'
-              required
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
+          <form.AppForm>
+            {!replacing && (
+              <>
+                <form.AppField
+                  name='provider'
+                  children={(field) => (
+                    <field.SelectField
+                      label={t('account.connections.provider')}
+                      options={[
+                        { value: 'github', label: 'GitHub' },
+                        { value: 'gitlab', label: 'GitLab' }
+                      ]}
+                    />
+                  )}
+                />
+                <form.Subscribe selector={(state) => state.values.provider}>
+                  {(provider) =>
+                    provider === 'gitlab' && (
+                      <form.AppField
+                        name='gitlabBaseUrl'
+                        children={(field) => (
+                          <field.TextField label={t('account.connections.gitlabUrl')} />
+                        )}
+                      />
+                    )
+                  }
+                </form.Subscribe>
+              </>
+            )}
+            <form.Subscribe selector={(state) => state.values.provider}>
+              {(provider) => provider === 'github' && <GithubTokenLink />}
+            </form.Subscribe>
+            <form.AppField
+              name='token'
+              children={(field) => (
+                <field.TextField
+                  label={t('account.connections.accessToken')}
+                  type='password'
+                  required
+                  maxLength={2048}
+                  autoComplete='off'
+                  spellCheck={false}
+                />
+              )}
             />
-          </div>
-          {error && <p className='text-destructive text-sm'>{error}</p>}
-          <DialogFooter>
-            <Button type='button' variant='outline' onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type='submit' disabled={pending || !token.trim()}>
-              {pending && <Icons.spinner className='animate-spin' />}
-              {t('common.save')}
-            </Button>
-          </DialogFooter>
+            {error && (
+              <p role='alert' className='text-destructive text-sm'>
+                {error}
+              </p>
+            )}
+            <DialogFooter>
+              <Button type='button' variant='outline' onClick={close}>
+                {t('common.cancel')}
+              </Button>
+              <form.SubmitButton>{t('common.save')}</form.SubmitButton>
+            </DialogFooter>
+          </form.AppForm>
         </form>
       </DialogContent>
     </Dialog>

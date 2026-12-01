@@ -39,7 +39,11 @@ export default async function OAuthConnectionPage({
           <Alert variant='destructive'>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
-          <Link href='/router?tab=providers' className='text-sm underline'>
+          <Link
+            href='/settings?section=router&tab=providers'
+            prefetch={false}
+            className='text-sm underline'
+          >
             {t('aiRouter.workspace.backProviders')}
           </Link>
         </div>

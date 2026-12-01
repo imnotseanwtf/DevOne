@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { consumeDesktopCode, issueDesktopCode } from '../src/lib/auth/desktop-login';
+import { findProviderUser } from '../src/features/auth/service';
+import { resolveClerkSignIn } from '../src/features/auth/clerk-service';
+import { clearConnectionToken, connectAccount, listConnections, removeConnection } from '../src/features/account/service';
 import { GitProvider } from '../src/generated/prisma/client';
 import { getPrisma } from '../src/lib/db/prisma';
 import {
@@ -9,6 +14,9 @@ import {
 import { clearAuthAttempts, consumeAuthAttempt } from '../src/lib/auth/rate-limit';
 import {
   listProjectRepositories,
+  listConnectionsForUser,
+  listProviderRepositories,
+  listAssignableCollaborators,
   openRepository,
   RepositoryAccessError,
   unlinkRepositoryFromProject
@@ -44,6 +52,10 @@ import {
 const prisma = getPrisma();
 const smokeIds = ['devone-db-smoke-owner', 'devone-db-smoke-other'];
 const rateLimitKey = 'devone-db-smoke-rate-limit';
+const clerkIssuer = 'https://clerk-smoke.example.test';
+const clerkIdentity = (sub: string, username = 'SMOKE OWNER') => ({
+  issuer: clerkIssuer, sub, username, name: 'Clerk test user', avatarUrl: null
+});
 
 async function cleanup() {
   await prisma.auditEvent.deleteMany({
@@ -62,12 +74,27 @@ async function cleanup() {
     where: { creator: { providerUserId: { in: smokeIds } } }
   });
   await prisma.user.deleteMany({ where: { providerUserId: { in: smokeIds } } });
+  await prisma.user.deleteMany({ where: { clerkIssuer } });
   await clearAuthAttempts(rateLimitKey);
 }
 
 try {
   assert.strictEqual(getPrisma(), prisma);
   await cleanup();
+  process.env.DEVONE_APP_URL = 'https://devone.example.test';
+  process.env.DEVONE_CLERK_ISSUER = clerkIssuer;
+  process.env.DEVONE_CLERK_CLIENT_ID = 'fake-client';
+  process.env.DEVONE_CLERK_CLIENT_SECRET = 'fake-client-secret';
+  process.env.DEVONE_ALLOW_BOOTSTRAP = 'true';
+  process.env.DEVONE_ALLOW_REGISTRATION = 'false';
+  if (await prisma.user.count() === 0) {
+    const bootstraps = await Promise.all(['bootstrap-a', 'bootstrap-b'].map(
+      (sub) => resolveClerkSignIn(clerkIdentity(sub), 'register')
+    ));
+    assert.equal(bootstraps.filter((result) => result.ok).length, 1);
+    assert.equal(await prisma.user.count({ where: { clerkIssuer, role: 'ADMIN' } }), 1);
+    await prisma.user.deleteMany({ where: { clerkIssuer } });
+  }
   const owner = await prisma.user.create({
     data: {
       provider: GitProvider.GITHUB,
@@ -82,6 +109,61 @@ try {
       username: 'smoke-other'
     }
   });
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const issueCode = () => issueDesktopCode(owner.id, challenge);
+  const code = await issueCode();
+  const codeRow = await prisma.desktopLoginCode.findFirstOrThrow({ where: { userId: owner.id } });
+  assert.equal(codeRow.codeHash, createHash('sha256').update(code).digest('hex'));
+  assert.equal(JSON.stringify(codeRow).includes(code), false);
+  const exchanges = await Promise.all([consumeDesktopCode(code, verifier), consumeDesktopCode(code, verifier)]);
+  assert.deepEqual(exchanges.sort((a, b) => Number(Boolean(a)) - Number(Boolean(b))), [null, owner.id]);
+  assert.equal(await consumeDesktopCode(code, verifier), null);
+  const wrongVerifierCode = await issueCode();
+  assert.equal(await consumeDesktopCode(wrongVerifierCode, randomBytes(32).toString('base64url')), null);
+  assert.equal(await consumeDesktopCode(wrongVerifierCode, verifier), null);
+  const expired = await issueCode();
+  await prisma.desktopLoginCode.updateMany({ where: { userId: owner.id }, data: { expiresAt: new Date(0) } });
+  assert.equal(await consumeDesktopCode(expired, verifier), null);
+  const disableCode = await issueCode();
+  await prisma.user.update({ where: { id: owner.id }, data: { disabledAt: new Date() } });
+  assert.equal(await consumeDesktopCode(disableCode, verifier), null);
+  await prisma.user.update({ where: { id: owner.id }, data: { disabledAt: null } });
+  const demoExpiryCode = await issueCode();
+  await prisma.user.update({ where: { id: owner.id }, data: { demoExpiresAt: new Date(0) } });
+  assert.equal(await consumeDesktopCode(demoExpiryCode, verifier), null);
+  await prisma.user.update({ where: { id: owner.id }, data: { demoExpiresAt: null } });
+  process.env.DEVONE_DEMO_MODE = 'true';
+  await assert.rejects(issueCode);
+  assert.equal(await consumeDesktopCode(code, verifier), null);
+  delete process.env.DEVONE_DEMO_MODE;
+  const gitlabIdentity = {
+    provider: 'gitlab' as const,
+    providerUserId: other.providerUserId!,
+    baseUrl: 'https://gitlab.example.test',
+    username: other.username,
+    name: null,
+    avatarUrl: null
+  };
+  await prisma.gitConnection.create({
+    data: {
+      userId: other.id,
+      provider: GitProvider.GITLAB,
+      providerUserId: gitlabIdentity.providerUserId,
+      baseUrl: gitlabIdentity.baseUrl,
+      encryptedToken: 'synthetic-ciphertext'
+    }
+  });
+  const beforeHostCheck = await prisma.gitConnection.findMany({ where: { userId: other.id } });
+  assert.equal((await findProviderUser(prisma, GitProvider.GITLAB, gitlabIdentity))?.id, other.id);
+  await assert.rejects(
+    () => findProviderUser(prisma, GitProvider.GITLAB, {
+      ...gitlabIdentity, baseUrl: 'https://other.example.test'
+    }),
+    /PROVIDER_HOST_MISMATCH/
+  );
+  assert.deepEqual(await prisma.gitConnection.findMany({ where: { userId: other.id } }), beforeHostCheck);
+  assert.deepEqual(await prisma.user.findUnique({ where: { id: other.id } }), other);
 
   const project = await createProjectForUser(owner.id, {
     name: 'Database Smoke',
@@ -297,6 +379,135 @@ try {
   const links = await prisma.issueGitLink.findMany({ where: { issueId: second.id } });
   assert.equal(links.length, 1);
   assert.ok(links[0].reference.includes(prefix));
+
+  const mockToken = 'devone-db-smoke-pasted-secret';
+  const originalFetch = globalThis.fetch;
+  let organizationMode: 'member' | 'none' | 'error' = 'member';
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, 'https://api.github.com', 'token fixture must never leave the process');
+    const token = new Headers(init?.headers).get('authorization');
+    if (url.pathname === '/user') {
+      return Response.json({ id: token === 'Bearer other-token' ? 987 : 123, login: 'smoke-owner' });
+    }
+    if (url.pathname === '/user/orgs') {
+      return organizationMode === 'error'
+        ? new Response(null, { status: 403 })
+        : Response.json(organizationMode === 'member' ? [{ login: 'fixture-org' }] : []);
+    }
+    if (url.pathname === '/repos/acme/smoke/collaborators') {
+      return Response.json([{ id: 794, login: 'clerk-collaborator' }]);
+    }
+    assert.equal(url.pathname, '/user/repos');
+    if (token === 'Bearer invalid-token') return new Response(null, { status: 403 });
+    const fullName = token === 'Bearer other-token' ? 'work/repo' : 'personal/repo';
+    return Response.json([{ full_name: fullName, name: 'repo', html_url: 'https://github.com/' + fullName }]);
+  });
+  try {
+    const stored = await prisma.gitConnection.update({
+      where: { id: connection.id }, data: { providerUserId: '123', encryptedRefreshToken: 'synthetic-refresh', tokenExpiresAt: new Date(0) }
+    });
+    await assert.rejects(() => connectAccount(owner.id, { provider: 'github', token: 'invalid-token' }), /rejected/);
+    await assert.rejects(() => connectAccount(owner.id, { provider: 'github', token: 'other-token', connectionId: connection.id }), /account you selected/);
+    assert.equal((await connectAccount(owner.id, { provider: 'github', token: 'other-token' })).replaced, false);
+    const extra = (await listConnectionsForUser(owner.id)).find(c => c.providerUserId === '987')!;
+    assert.ok(extra && extra.id !== connection.id);
+    assert.equal((await connectAccount(owner.id, { provider: 'github', token: 'other-token', connectionId: extra.id })).replaced, true);
+    assert.equal((await listProviderRepositories(owner.id, extra.id))[0].fullName, 'work/repo');
+    await assert.rejects(() => listProviderRepositories(other.id, extra.id), RepositoryAccessError);
+    await clearConnectionToken(owner.id, extra.id);
+    await removeConnection(owner.id, extra.id);
+    assert.deepEqual(await prisma.gitConnection.findUnique({ where: { id: connection.id } }), stored);
+    await assert.rejects(() => clearConnectionToken(other.id, connection.id), /not found/);
+    await assert.rejects(() => removeConnection(other.id, connection.id), /not found/);
+    await assert.rejects(() => removeConnection(owner.id, connection.id), /token/i);
+    await clearConnectionToken(owner.id, connection.id);
+    assert.equal((await listConnections(owner.id))[0].hasToken, false);
+    const cleared = await prisma.gitConnection.findUniqueOrThrow({ where: { id: connection.id } });
+    assert.deepEqual([cleared.encryptedToken, cleared.encryptedRefreshToken, cleared.tokenExpiresAt], [null, null, null]);
+    assert.deepEqual(await listConnectionsForUser(owner.id), []);
+    await assert.rejects(() => openRepository(owner.id, repository.id), /rejected/);
+    assert.deepEqual(await prisma.repository.findUnique({ where: { id: repository.id } }), repository);
+    assert.equal(await prisma.projectRepository.count({ where: { repositoryId: repository.id } }), 1);
+    assert.deepEqual(await prisma.issueGitLink.findMany({ where: { issueId: second.id } }), links);
+    await connectAccount(owner.id, { provider: 'github', token: mockToken });
+    assert.equal((await listProviderRepositories(owner.id, connection.id))[0].fullName, 'personal/repo');
+    assert.equal((await openRepository(owner.id, repository.id)).token, mockToken);
+    const serialized = JSON.stringify(await listConnections(owner.id));
+    assert.equal(serialized.includes(mockToken), false);
+    assert.equal(serialized.includes((await prisma.gitConnection.findUniqueOrThrow({ where: { id: connection.id } })).encryptedToken!), false);
+    await prisma.gitConnection.update({
+      where: { id: connection.id }, data: { providerUserId: smokeIds[0], encryptedToken: stored.encryptedToken }
+    });
+    assert.equal((await listConnections(owner.id))[0].canRemoveToken, false);
+    await assert.rejects(() => clearConnectionToken(owner.id, connection.id), /sign in/i);
+    const competing = clerkIdentity('competing-link', 'smoke-owner');
+    const projectBeforeClerk = await prisma.project.findUnique({ where: { id: project.id } });
+    assert.deepEqual(await resolveClerkSignIn(competing, 'signin'), { ok: false, reason: 'unknown' });
+    assert.deepEqual(await resolveClerkSignIn(competing, 'register'), { ok: false, reason: 'registration-disabled' });
+    const linked = await Promise.all([owner.id, other.id].map((id) => resolveClerkSignIn(competing, 'link', id)));
+    assert.equal(linked.filter((result) => result.ok).length, 1);
+    const winner = linked[0].ok ? owner : other;
+    assert.deepEqual(await resolveClerkSignIn(competing, 'link', winner.id), { ok: true, userId: winner.id });
+    assert.deepEqual(await resolveClerkSignIn(clerkIdentity('other-clerk-id'), 'link', winner.id), { ok: false, reason: 'link-conflict' });
+    assert.deepEqual(await resolveClerkSignIn(competing, 'signin'), { ok: true, userId: winner.id });
+    assert.deepEqual(await resolveClerkSignIn(competing, 'register'), { ok: true, userId: winner.id });
+    const resultingUser = await prisma.user.findUniqueOrThrow({ where: { id: winner.id } });
+    for (const field of ['username', 'name', 'avatarUrl', 'role', 'provider', 'providerUserId'] as const) {
+      assert.equal(resultingUser[field], winner[field]);
+    }
+    assert.deepEqual(await prisma.project.findUnique({ where: { id: project.id } }), projectBeforeClerk);
+    assert.equal(await countProjectsForUser(owner.id), 1);
+    assert.equal(await prisma.gitConnection.count({ where: { userId: winner.id } }), 1);
+    await prisma.user.update({ where: { id: winner.id }, data: { disabledAt: new Date() } });
+    assert.deepEqual(await resolveClerkSignIn(competing, 'signin'), { ok: false, reason: 'disabled' });
+    await prisma.user.update({ where: { id: winner.id }, data: { disabledAt: null } });
+
+    process.env.DEVONE_ALLOW_REGISTRATION = 'true';
+    const created = await Promise.all([
+      resolveClerkSignIn(clerkIdentity('suffixed-a', 'SMOKE-OWNER'), 'register'),
+      resolveClerkSignIn(clerkIdentity('suffixed-b', 'smoke-owner'), 'register')
+    ]);
+    assert.ok(created[0].ok && created[1].ok);
+    const clerkUsers = await prisma.user.findMany({ where: { id: { in: created.map((result) => result.ok ? result.userId : '') } } });
+    assert.deepEqual(clerkUsers.map((user) => user.username).sort(), ['smoke-owner-2', 'smoke-owner-3']);
+    assert.ok(clerkUsers.every((user) => user.role === 'MEMBER' && user.provider === null && user.providerUserId === null));
+    await prisma.gitConnection.createMany({ data: [
+      { userId: clerkUsers[0].id, provider: 'GITHUB', providerUserId: '794', baseUrl: 'https://github.com', encryptedToken: null },
+      { userId: clerkUsers[1].id, provider: 'GITHUB', providerUserId: '794', baseUrl: 'https://different.example.test', encryptedToken: null }
+    ] });
+    assert.deepEqual((await listAssignableCollaborators(owner.id, project.id)).map((entry) => entry.id), [clerkUsers[0].id]);
+    await removeConnection(clerkUsers[0].id, (await listConnections(clerkUsers[0].id))[0].id);
+    assert.deepEqual(await listAssignableCollaborators(owner.id, project.id), []);
+
+    const ownerClerk = winner.id === owner.id ? competing : clerkIdentity('owner-link');
+    if (winner.id !== owner.id) {
+      assert.deepEqual(await resolveClerkSignIn(ownerClerk, 'link', owner.id), { ok: true, userId: owner.id });
+    }
+    process.env.DEVONE_GITHUB_ALLOWED_ORGS = 'fixture-org';
+    assert.equal((await listConnections(owner.id))[0].canRemoveToken, false);
+    await assert.rejects(() => clearConnectionToken(owner.id, connection.id), /sign in/i);
+    assert.deepEqual(await resolveClerkSignIn(ownerClerk, 'signin'), { ok: true, userId: owner.id });
+    organizationMode = 'none';
+    assert.deepEqual(await resolveClerkSignIn(ownerClerk, 'signin'), { ok: false, reason: 'organization' });
+    organizationMode = 'error';
+    assert.deepEqual(await resolveClerkSignIn(ownerClerk, 'signin'), { ok: false, reason: 'organization' });
+    await prisma.gitConnection.update({ where: { id: connection.id }, data: { encryptedToken: null } });
+    organizationMode = 'member';
+    assert.deepEqual(await resolveClerkSignIn(ownerClerk, 'signin'), { ok: false, reason: 'organization' });
+    await prisma.gitConnection.update({ where: { id: connection.id }, data: { encryptedToken: stored.encryptedToken } });
+    assert.deepEqual(await resolveClerkSignIn(clerkIdentity('suffixed-a'), 'signin'), { ok: false, reason: 'organization' });
+    assert.deepEqual(await resolveClerkSignIn(clerkIdentity('org-register'), 'register'), { ok: false, reason: 'organization' });
+    delete process.env.DEVONE_GITHUB_ALLOWED_ORGS;
+    await prisma.user.update({
+      where: { id: owner.id },
+      data: { clerkIssuer: 'https://retired-clerk.example.test', clerkUserId: 'retired-id' }
+    });
+    assert.deepEqual(await resolveClerkSignIn(ownerClerk, 'link', owner.id), { ok: true, userId: owner.id });
+    assert.equal((await listConnections(owner.id))[0].canRemoveToken, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 
   // Re-recording the same link is refused by the unique constraint, which is what
   // makes syncIssueLinks safe to run repeatedly.

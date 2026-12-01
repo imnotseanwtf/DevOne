@@ -4,7 +4,14 @@ const nextConfig: NextConfig = {
   // Sign-in arguments and OAuth callback queries can contain credentials.
   logging: {
     serverFunctions: false,
-    incomingRequests: { ignore: [/\/api\/ai\/oauth\/[^/]+\/callback/, /^\/callback(?:\?|$)/] }
+    incomingRequests: {
+      ignore: [
+        /\/api\/ai\/oauth\/[^/]+\/callback/,
+        /^\/callback(?:\?|$)/,
+        /^\/api\/auth\//,
+        /^\/login\/desktop(?:\?|$)/
+      ]
+    }
   },
   output: process.env.BUILD_STANDALONE === 'true' ? 'standalone' : undefined,
   // ssh2 loads optional native crypto bindings at runtime; bundling breaks them.

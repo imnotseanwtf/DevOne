@@ -5,7 +5,11 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { ThemeModeToggle } from '@/components/themes/theme-mode-toggle';
 import { ThemeSelector } from '@/components/themes/theme-selector';
 import { savePreferencesAction } from '@/features/account/actions';
-import { TERMINAL_FONT_SIZES, type UserPreferences } from '@/features/account/preferences';
+import {
+  APP_FONTS,
+  TERMINAL_FONT_SIZES,
+  type UserPreferences
+} from '@/features/account/preferences';
 import { isLocale, LOCALES } from '@/i18n/config';
 import { fallbackMessages, messagesByLocale } from '@/i18n/messages';
 import { translate } from '@/i18n/translate';
@@ -14,20 +18,30 @@ import { useAppForm } from '@/lib/form';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
-export function PreferencesForm({ preferences }: { preferences: UserPreferences }) {
+export function PreferencesForm({
+  preferences,
+  agents
+}: {
+  preferences: UserPreferences;
+  agents: boolean;
+}) {
   const t = useT();
   const router = useRouter();
   const form = useAppForm({
     defaultValues: {
       locale: preferences.locale as string,
       terminalFontSize: String(preferences.terminalFontSize),
-      startPage: preferences.startPage as string
+      font: preferences.font as string,
+      startPage: (!agents && preferences.startPage === 'agents'
+        ? 'projects'
+        : preferences.startPage) as string
     },
     onSubmit: async ({ value }) => {
       const result = await savePreferencesAction({
         locale: value.locale,
         terminalFontSize: Number(value.terminalFontSize),
-        startPage: value.startPage
+        startPage: value.startPage,
+        font: value.font
       });
       if (!result.ok) {
         toast.error(result.error);
@@ -42,17 +56,17 @@ export function PreferencesForm({ preferences }: { preferences: UserPreferences 
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader data-repeat>
         <CardTitle>{t('account.tabs.preferences')}</CardTitle>
       </CardHeader>
-      <CardContent className='max-w-xl'>
+      <CardContent>
         <form
           onSubmit={(event) => {
             event.preventDefault();
             void form.handleSubmit();
           }}
         >
-          <FieldGroup>
+          <FieldGroup className='settings-rows gap-3'>
             <form.AppField
               name='locale'
               children={(field) => (
@@ -72,6 +86,20 @@ export function PreferencesForm({ preferences }: { preferences: UserPreferences 
               <FieldDescription>{t('account.preferences.themeHint')}</FieldDescription>
             </Field>
             <form.AppField
+              name='font'
+              children={(field) => (
+                <field.SelectField
+                  label={t('account.preferences.font')}
+                  description={t('account.preferences.fontHint')}
+                  options={APP_FONTS.map((font) => ({
+                    value: font,
+                    label:
+                      font === 'default' ? t('account.preferences.fontDefault') : 'JetBrains Mono'
+                  }))}
+                />
+              )}
+            />
+            <form.AppField
               name='terminalFontSize'
               children={(field) => (
                 <field.SelectField
@@ -86,10 +114,13 @@ export function PreferencesForm({ preferences }: { preferences: UserPreferences 
             <form.AppField
               name='startPage'
               children={(field) => (
-                <field.RadioGroupField
+                <field.SelectField
                   label={t('account.preferences.startPage')}
                   description={t('account.preferences.startPageHint')}
                   options={[
+                    ...(agents
+                      ? [{ value: 'agents', label: t('account.preferences.startAgents') }]
+                      : []),
                     { value: 'projects', label: t('account.preferences.startProjects') },
                     { value: 'dashboard', label: t('account.preferences.startDashboard') }
                   ]}
@@ -97,7 +128,7 @@ export function PreferencesForm({ preferences }: { preferences: UserPreferences 
               )}
             />
             <form.AppForm>
-              <form.SubmitButton className='w-fit'>{t('common.save')}</form.SubmitButton>
+              <form.SubmitButton className='w-fit self-end'>{t('common.save')}</form.SubmitButton>
             </form.AppForm>
           </FieldGroup>
         </form>

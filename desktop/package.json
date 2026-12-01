@@ -13,7 +13,7 @@
   "scripts": {
     "start": "electron .",
     "prepare-server": "node prepare-server.mjs",
-    "dist": "node prepare-server.mjs && electron-builder --config electron-builder.config.cjs --publish never"
+    "dist": "node ../scripts/build-paseo.mjs && node prepare-server.mjs && electron-builder --config electron-builder.config.cjs --publish never"
   },
   "dependencies": {
     "embedded-postgres": "18.4.0-beta.17",

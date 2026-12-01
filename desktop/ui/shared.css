@@ -54,6 +54,16 @@ body {
   height: 100%;
   margin: 0;
 }
+/* The strip beside the window buttons, which moves the window. Nothing in a framed window. */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: env(titlebar-area-width, 0px);
+  height: env(titlebar-area-height, 0px);
+  -webkit-app-region: drag;
+}
 body {
   background: var(--bg);
   color: var(--text);

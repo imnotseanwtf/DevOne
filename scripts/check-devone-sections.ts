@@ -31,7 +31,7 @@ assert.match(aiDescription, /<RichMarkdownEditor/);
 assert.match(issueBoard, /onSave\(\{[\s\S]*description: description\.trim\(\),/);
 
 const docsPage = await readFile(
-  new URL('../src/app/projects/[projectId]/docs/page.tsx', import.meta.url),
+  new URL('../src/app/(shell)/projects/[projectId]/docs/page.tsx', import.meta.url),
   'utf8'
 );
 assert.match(docsPage, /<ProjectWorkTabs projectId=\{activeProject\.id\} active=["']docs["'] \/>/);

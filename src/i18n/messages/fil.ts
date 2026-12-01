@@ -21,13 +21,58 @@ export const fil: MessageShape<typeof en> = {
     owner: 'May-ari',
     member: 'Miyembro',
     admin: 'Administrator',
+    search: 'Hanapin',
     yes: 'Oo',
     no: 'Hindi',
     none: 'Wala',
     somethingWrong: 'May nagkaproblema. Subukan ulit.',
     ownersOnly: 'Ang mga may-ari lang ng proyekto ang puwedeng magbago nito.'
   },
+  agents: {
+    notSetUpTitle: 'Hindi pa naka-set up ang remote access',
+    notSetUp:
+      'Hindi pa maabot ng DevOne na ito ang mga computer. Kailangang itakda ng nagpapatakbo nito ang DEVONE_PASEO_WEB_URL (docs/agents.md). Para patakbuhin ang mga agent sa computer na ito, gamitin ang DevOne Desktop.',
+    remoteAccess: 'Remote access',
+    desktopDown: 'Hindi nag-start ang Agents. I-restart ang DevOne; nasa devone.log ang dahilan.',
+    device: {
+      title: 'Magdagdag ng device',
+      intro: 'Kontrolin ang mga agent sa ibang computer. Dumadaan ito sa sarili mong relay.',
+      link: 'Pairing link',
+      linkHint:
+        'Sa computer na iyon, buksan ang Paseo → Settings → Devices → Pair device, at kopyahin ang link.',
+      linkInvalid: 'I-paste ang buong pairing link. Naglalaman ito ng “#offer=”.',
+      password: 'Password',
+      passwordHint: 'Kung may password lang ang Paseo ng computer na iyon.',
+      add: 'Idagdag ang device',
+      mine: 'Ipakita ang mga device ko',
+      webDown:
+        'Hindi sumasagot ang web page ng Paseo sa {url}. Magtanong sa nagpapatakbo ng DevOne na ito.'
+    },
+    newChat: 'Bagong chat',
+    addProject: 'Magdagdag ng proyekto',
+    schedules: 'Mga iskedyul',
+    projectGrid: 'Proyekto sa DevOne',
+    chatsLoading: 'Naglo-load ng mga chat…',
+    chatsEmpty: 'Wala pang chat',
+    chatsNotConnected: 'Hindi nakakonekta ang computer',
+    chatsNoneInProject: 'Walang chat para sa proyektong ito',
+    chatsShowAll: 'Ipakita ang lahat ng chat (+{count})',
+    chatsShowProject: '{project} lang ang ipakita',
+    remoteHint:
+      'Kontrolin ang mga agent sa computer na ito mula sa DevOne sa web. Bubuksan nito ang pairing link at password.',
+    chatsUnavailable: 'Hindi ma-lista ang mga chat',
+    state: {
+      needsInput: 'Kailangan ka',
+      working: 'Gumagawa',
+      done: 'Tapos'
+    },
+    settings: 'Mga setting ng agent',
+    history: 'Kasaysayan ng chat',
+    frameTitle: 'Paseo agents',
+    checking: 'Hinahanap ang Paseo'
+  },
   nav: {
+    agents: 'Agents',
     dashboard: 'Dashboard',
     issues: 'Board',
     resources: 'Mga Resource',
@@ -47,6 +92,7 @@ export const fil: MessageShape<typeof en> = {
   },
   userMenu: {
     signedInAs: 'Naka-sign in bilang @{username}',
+    preferences: 'Mga kagustuhan',
     account: 'Aking account',
     router: 'Router',
     admin: 'Admin',
@@ -384,10 +430,47 @@ export const fil: MessageShape<typeof en> = {
       empty: 'Wala pang nangyayari.'
     }
   },
+  auth: {
+    clerk: {
+      continue: 'Magpatuloy gamit ang Clerk',
+      register: 'Gumawa ng account',
+      legacy: 'May account na? Mag-sign in nang isang beses para i-link ito',
+      existing: 'Gumagamit na ako ng DevOne',
+      unknown: 'Walang naka-link na DevOne account sa Clerk account na ito.',
+      cancelled: 'Kinansela ang pag-sign in gamit ang Clerk.',
+      expired: 'Nag-expire na ang link sa pag-sign in gamit ang Clerk. Magsimula ulit.',
+      disabled: 'Hindi pinagana ang DevOne account na ito.',
+      organization:
+        'Hindi natutugunan ng iyong account ang mga kinakailangang Git organization ng server na ito.',
+      registrationDisabled: 'Hindi pinapayagan ang paggawa ng account sa server na ito.',
+      rateLimit: 'Napakaraming pagtatangkang mag-sign in. Subukan ulit pagkalipas ng 15 minuto.',
+      unavailable: 'Hindi nakumpleto ang pag-sign in gamit ang Clerk. Subukan ulit.',
+      conflict: 'Naka-link na sa ibang account ang Clerk o DevOne account na ito.'
+    },
+    desktop: {
+      open: 'Buksan ang DevOne Desktop',
+      description: 'Mag-sign in sa Desktop bilang @{username} sa {server}.'
+    }
+  },
   account: {
     title: 'Aking account',
     description:
       'Ang iyong profile, mga nakakonektang account, naka-save na server, session at kagustuhan.',
+    simple: {
+      general: 'Pangkalahatan',
+      account: 'Account',
+      project: 'Proyekto',
+      agents: 'Mga agent',
+      router: 'AI router',
+      git: 'GitHub at GitLab',
+      devices: 'Mga naka-sign in na device',
+      manage: 'Ayusin',
+      open: 'Buksan',
+      fromWeb: 'Kontrolin ang computer na ito mula sa web',
+      providers: 'Mga provider',
+      appearance: 'Itsura ng chat',
+      all: 'Lahat ng setting ng agent'
+    },
     tabs: {
       profile: 'Profile',
       connections: 'Mga nakakonektang account',
@@ -396,18 +479,35 @@ export const fil: MessageShape<typeof en> = {
       ai: 'Mga AI key',
       preferences: 'Mga kagustuhan'
     },
+    clerk: {
+      title: 'Pag-sign in gamit ang Clerk',
+      link: 'I-link ang Clerk account',
+      description: 'I-link ang Clerk para mag-sign in sa kasalukuyan mong DevOne account.',
+      linked: 'Naka-link na ang Clerk sa DevOne account na ito.'
+    },
     profile: {
       signedInWith: 'Naka-sign in gamit ang {provider}',
       role: 'Tungkulin',
       memberSince: 'Miyembro mula',
       lastSignIn: 'Huling pag-sign in',
       projects: 'Mga proyekto',
+      clerkSnapshot: 'Na-save ang iyong DevOne profile noong na-set up ang account mo.',
       fromProvider:
         'Galing sa {provider} ang iyong pangalan at larawan, at naa-update tuwing nagsa-sign in ka.'
     },
     connections: {
       description:
         'Mga GitHub at GitLab account na ginagamit ng DevOne para basahin ang mga repository, branch at pipeline.',
+      empty:
+        'Walang nakakonektang Git account. Mag-paste ng token para mag-link ng repository at tingnan ang mga pipeline.',
+      noToken: 'Walang token',
+      pasteToken: 'I-paste ang token',
+      pasteTitle: 'Mag-paste ng token para sa {host}',
+      removeToken: 'Alisin ang token',
+      removeTokenTitle: 'Alisin ang token na ito?',
+      removeTokenDescription:
+        'Mananatiling naka-link ang mga repository. Hihinto ang Git at mga pipeline para sa lahat ng gumagamit ng koneksyong ito hanggang mag-paste ka ng bagong token.',
+      deleteConnection: 'Burahin ang koneksyon',
       signInAccount: 'Account sa pag-sign in',
       oauth: 'Naka-sign in gamit ang OAuth',
       token: 'Personal access token',
@@ -421,6 +521,7 @@ export const fil: MessageShape<typeof en> = {
       provider: 'Provider',
       gitlabUrl: 'GitLab URL',
       accessToken: 'Access token',
+      generateGithub: 'Gumawa ng token sa GitHub',
       tokenHint: 'GitHub: mga scope na repo at read:org. GitLab: mga scope na api at read_user.',
       connected: 'Nakakonekta si @{username}',
       replaced: 'Napalitan ang token',
@@ -460,9 +561,14 @@ export const fil: MessageShape<typeof en> = {
       languageHint: 'Ginagamit sa mga menu at page sa buong DevOne.',
       theme: 'Tema',
       themeHint: 'Light o dark mode, at ang kulay ng tema. Naka-save sa browser na ito.',
+      font: 'Font',
+      fontHint:
+        'Para sa mga pahina ng DevOne. Ang font ng chat ay nasa Agent settings → Appearance.',
+      fontDefault: 'Font ng tema',
       terminalFontSize: 'Laki ng font sa terminal',
       startPage: 'Panimulang page',
       startPageHint: 'Kung saan bubukas ang DevOne pagka-sign in mo.',
+      startAgents: 'Agents',
       startProjects: 'Mga Proyekto',
       startDashboard: 'Dashboard',
       saved: 'Na-save ang mga kagustuhan'

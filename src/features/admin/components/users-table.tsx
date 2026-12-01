@@ -34,7 +34,7 @@ export interface AdminUserRow {
   username: string;
   name: string | null;
   avatarUrl: string | null;
-  provider: 'GITHUB' | 'GITLAB';
+  provider: 'GITHUB' | 'GITLAB' | null;
   role: 'ADMIN' | 'MEMBER';
   disabledAt: Date | null;
   lastLoginAt: Date;
@@ -102,7 +102,15 @@ export function UsersTable({
                     </div>
                   </TableCell>
                   <TableCell>
-                    {user.provider === 'GITHUB' ? <Icons.github /> : <Icons.gitlab />}
+                    {user.provider === 'GITHUB' ? (
+                      <Icons.github />
+                    ) : user.provider === 'GITLAB' ? (
+                      <Icons.gitlab />
+                    ) : (
+                      <span className='flex items-center gap-2'>
+                        <Icons.user aria-hidden='true' /> Clerk
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <NativeSelect

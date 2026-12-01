@@ -8,3 +8,14 @@ if (location.protocol === 'file:') {
     onStage: (callback) => ipcRenderer.on('splash:stage', (_event, stage) => callback(stage))
   });
 }
+
+if (location.protocol === 'file:') {
+  contextBridge.exposeInMainWorld('devoneConnection', {
+    get: () => ipcRenderer.invoke('connection:get'),
+    retry: () => ipcRenderer.invoke('connection:retry'),
+    signIn: () => ipcRenderer.invoke('connection:sign-in'),
+    cancel: () => ipcRenderer.invoke('connection:cancel'),
+    settings: () => ipcRenderer.invoke('connection:settings'),
+    onState: (callback) => ipcRenderer.on('connection:state', (_event, state) => callback(state))
+  });
+}

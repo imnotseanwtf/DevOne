@@ -106,6 +106,7 @@ Everything DevOne is built with, grouped by what it does. Versions match `packag
 | Service | Used for |
 | --- | --- |
 | GitHub and GitLab (REST APIs, OAuth and personal access tokens) | Sign-in, repositories, branches, files, commits, pull/merge requests, CI pipelines, jobs and job logs |
+| Clerk (optional OAuth identity provider) | User sign-in and explicit linking to existing DevOne users by issuer and subject |
 | Neon | Hosted PostgreSQL in production |
 | Vercel | Hosting and deploys (see [deployment.md](./deployment.md)) |
 | Docker | `Dockerfile`, `Dockerfile.bun` and `compose.yaml` (Postgres + Redis) for self-hosting |
@@ -147,4 +148,6 @@ These are in `package.json` but no source file imports them. They are either use
 | API client | CodeMirror, `yaml`, OpenAPI / Postman / cURL importers; environments are project resources |
 | Settings / My account / Admin | Server actions + Prisma, audit log (`AuditEvent`), user preferences (`User.preferences`) |
 | Languages | Own typed dictionaries in `src/i18n` (English, Filipino); `getT()` on the server, `useT()` in the browser |
-| Sign-in | GitHub/GitLab OAuth and personal access tokens, encrypted tokens, database-backed sessions |
+| Sign-in | Clerk OAuth with S256 PKCE, GitHub/GitLab OAuth and personal access tokens, encrypted Git credentials, database-backed sessions |
+| Desktop sign-in | External browser, loopback callback, one-time PKCE-bound code and a persistent Electron session per server origin |
+| Agents | [Paseo](https://github.com/getpaseo/paseo) (Apache 2.0), source in `paseo/`, built into the desktop app and the remote web page |

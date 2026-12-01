@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'"
+    />
+    <title>DevOne</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        background: light-dark(#fafafa, #171717);
+      }
+      header {
+        height: 32px;
+        display: flex;
+        align-items: center;
+        padding-left: 12px;
+        gap: 8px;
+        app-region: drag;
+      }
+      a {
+        app-region: no-drag;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        text-decoration: none;
+        font: bold 12px/1 system-ui;
+        color: transparent;
+      }
+      header:hover a,
+      a:focus-visible {
+        color: #342e2c;
+      }
+    </style>
+  </head>
+  <body>
+    <header aria-label="Window controls">
+      <a href="?close" style="background: #ff6058" title="Close window" aria-label="Close window"
+        >×</a
+      >
+      <a
+        href="?minimize"
+        style="background: #ffbd2e"
+        title="Minimize window"
+        aria-label="Minimize window"
+        >−</a
+      >
+      <a
+        href="?fullscreen"
+        style="background: #28c840"
+        title="Toggle full screen"
+        aria-label="Toggle full screen"
+        >⤢</a
+      >
+    </header>
+  </body>
+</html>

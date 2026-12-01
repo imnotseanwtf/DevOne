@@ -2,6 +2,12 @@ import { DevOneMark } from '@/components/brand/devone-mark';
 import {
   IconAdjustmentsHorizontal,
   IconArrowBackUp,
+  IconAsterisk,
+  IconCalendarTime,
+  IconContrast,
+  IconDevices,
+  IconFileDiff,
+  IconRobot,
   IconEye,
   IconFilePlus,
   IconFoldUp,
@@ -379,5 +385,11 @@ export const Icons = {
   statusPaused: IconCircleMinus,
   comment: IconMessage,
   calendarOverdue: IconCalendarX,
-  calendarSoon: IconCalendarClock
+  calendarSoon: IconCalendarClock,
+  robot: IconRobot,
+  asterisk: IconAsterisk,
+  calendarTime: IconCalendarTime,
+  devices: IconDevices,
+  contrast: IconContrast,
+  fileDiff: IconFileDiff
 };

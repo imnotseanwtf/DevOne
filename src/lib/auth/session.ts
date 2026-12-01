@@ -12,7 +12,7 @@ import {
   recallSessionUser,
   rememberSessionUser
 } from '@/lib/auth/session-cache';
-import { readPreferences } from '@/features/account/preferences';
+import { FONT_COOKIE, readPreferences } from '@/features/account/preferences';
 import { LOCALE_COOKIE } from '@/i18n/config';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -47,19 +47,21 @@ export async function createSession(userId: string): Promise<void> {
     maxAge: SESSION_MAX_AGE_SECONDS
   });
 
-  // The language follows the person to a new browser.
+  // The language and font follow the person to a new browser.
   const user = await getPrisma().user.findUnique({
     where: { id: userId },
     select: { preferences: true }
   });
   const stored = (user?.preferences ?? {}) as Record<string, unknown>;
-  if ('locale' in stored) setLocaleCookie(cookieStore, readPreferences(stored).locale);
+  if ('locale' in stored)
+    setPreferenceCookie(cookieStore, LOCALE_COOKIE, readPreferences(stored).locale);
+  if ('font' in stored) setPreferenceCookie(cookieStore, FONT_COOKIE, readPreferences(stored).font);
 }
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
-export function setLocaleCookie(cookieStore: CookieStore, locale: string): void {
-  cookieStore.set(LOCALE_COOKIE, locale, {
+export function setPreferenceCookie(cookieStore: CookieStore, name: string, value: string): void {
+  cookieStore.set(name, value, {
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',

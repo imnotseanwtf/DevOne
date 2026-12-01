@@ -175,7 +175,9 @@ export function SshWorkspace({ projectId, savedHosts, policy, fontSize }: SshWor
             : t('devops.terminal.ownersOnly')}
           {policy.isOwner && (
             <Link
-              href={`/projects/${projectId}/settings?tab=devops`}
+              href={`/settings?section=project&project=${projectId}&tab=devops`}
+              scroll={false}
+              prefetch={false}
               className='underline underline-offset-4'
             >
               {t('devops.terminal.changeInSettings')}

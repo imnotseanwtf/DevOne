@@ -6,7 +6,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src file: 'unsafe-inline'; font-src file:; script-src 'unsafe-inline'"
     />
-    <title>Database connection</title>
+    <title>Connection</title>
     <link rel="stylesheet" href="shared.css" />
     <style>
       body {
@@ -46,6 +46,7 @@
         border-top: 1px solid var(--line);
       }
       main {
+        overflow-y: auto;
         padding: 32px 32px 24px;
         display: flex;
         flex-direction: column;
@@ -309,17 +310,26 @@
           />
         </g>
       </svg>
-      <h1 id="title">Database connection</h1>
-      <p id="intro">Choose where DevOne keeps its data.</p>
+      <h1 id="title">Connection</h1>
+      <p id="intro">Connect to a DevOne server or use a local database.</p>
       <div class="note" id="note">
-        Switching databases does not copy data. DevOne restarts and uses whatever is in the one you
-        pick.
+        Local data stays on this computer. Changing the connection keeps your data in the original
+        database.
       </div>
     </aside>
 
     <main>
       <fieldset>
-        <legend class="mono" style="position: absolute; opacity: 0">Database</legend>
+        <legend class="mono" style="position: absolute; opacity: 0">Connection type</legend>
+        <label class="tile">
+          <input type="radio" name="mode" value="server" checked />
+          <span class="badge" aria-hidden="true">↗</span>
+          <span
+            ><b>DevOne server</b
+            ><small>Open your existing workspace using its web address.</small></span
+          >
+          <span class="tick" aria-hidden="true">✓</span>
+        </label>
         <label class="tile">
           <input type="radio" name="mode" value="builtin" />
           <span class="badge"
@@ -402,7 +412,7 @@
       <div class="reveal" id="reveal">
         <div>
           <div class="field">
-            <label for="url">Connection URL</label>
+            <label for="url" id="url-label">Connection URL</label>
             <input
               id="url"
               type="text"
@@ -440,7 +450,10 @@
       const $ = (id) => document.getElementById(id);
       const mode = () => document.querySelector('input[name=mode]:checked').value;
       let hasSaved = false;
-      let firstRun = false;
+      let serverUrl = '';
+      let databaseUrl = '';
+      let lastMode;
+      let savedDatabase = '';
 
       function status(text, kind = '') {
         const el = $('status');
@@ -457,10 +470,25 @@
       }
 
       function sync() {
-        const custom = mode() === 'custom';
-        $('reveal').classList.toggle('open', custom);
+        const selected = mode();
+        if (lastMode === 'server') serverUrl = $('url').value;
+        if (lastMode === 'custom') databaseUrl = $('url').value;
+        lastMode = selected;
+        const server = selected === 'server';
+        const custom = selected === 'custom';
+        $('reveal').classList.toggle('open', server || custom);
+        $('url').disabled = !server && !custom;
+        $('url').value = server ? serverUrl : databaseUrl;
+        $('url-label').textContent = server ? 'Server URL' : 'Connection URL';
+        $('url').placeholder = server
+          ? 'https://devone.example.com'
+          : savedDatabase || 'postgresql://user:password@host:5432/database';
+        $('help').textContent = server
+          ? 'Use HTTPS for a remote server.'
+          : savedDatabase
+            ? 'Leave blank to keep the saved database URL.'
+            : 'Add ?sslmode=require if PostgreSQL needs TLS. Tables are created automatically.';
         $('test').hidden = !custom;
-        if (custom) setTimeout(() => $('url').focus(), 250);
         status('');
       }
       document
@@ -470,6 +498,8 @@
       function busy(on) {
         for (const id of ['test', 'save', 'cancel']) $(id).disabled = on;
         $('scan').classList.toggle('on', on);
+        for (const radio of document.querySelectorAll('input[name=mode]')) radio.disabled = on;
+        $('url').readOnly = on;
       }
 
       $('cancel').onclick = () => window.close();
@@ -494,8 +524,12 @@
 
       $('save').onclick = async () => {
         busy(true);
-        status(mode() === 'custom' ? 'Testing the connection' : 'Saving', 'busy');
-        const result = await window.devone.saveDatabase({ mode: mode(), url: $('url').value });
+        const selected = mode();
+        status(selected === 'builtin' ? 'Saving' : 'Testing the connection', 'busy');
+        const result =
+          selected === 'server'
+            ? await window.devone.saveServer($('url').value)
+            : await window.devone.saveDatabase({ mode: selected, url: $('url').value });
         if (result.ok)
           return status(
             result.restart ? 'Saved. Restarting DevOne.' : 'Saved. Starting DevOne.',
@@ -507,21 +541,16 @@
 
       (async () => {
         const current = await window.devone.getDatabase();
-        hasSaved = Boolean(current && current.custom);
-        firstRun = Boolean(current && current.firstRun);
-        document.querySelector(`input[value=${hasSaved ? 'custom' : 'builtin'}]`).checked = true;
-        if (firstRun) {
-          $('title').textContent = 'Where should DevOne keep your data?';
-          $('intro').textContent =
-            'Pick the database that ships with the app, or connect your own. You can change it later in File, Database connection.';
-          $('note').hidden = true;
+        if (!current) return;
+        hasSaved = Boolean(current.custom);
+        savedDatabase = current.url;
+        serverUrl = current.server || '';
+        const selected = serverUrl || current.firstRun ? 'server' : hasSaved ? 'custom' : 'builtin';
+        document.querySelector(`input[value=${selected}]`).checked = true;
+        if (current.firstRun) {
+          $('title').textContent = 'Connect to DevOne';
           $('cancel').hidden = true;
           $('save').textContent = 'Continue';
-        }
-        if (hasSaved) {
-          $('url').placeholder = current.url;
-          $('help').textContent =
-            'Saved: ' + current.url + '. Leave blank to keep it, or type a new URL.';
         }
         sync();
       })();

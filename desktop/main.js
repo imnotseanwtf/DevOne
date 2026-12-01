@@ -7,30 +7,45 @@
 // uses this against `bun dev` on localhost:3000.
 //
 // Settings live in config.json in the app's user data folder; see docs/desktop.md.
-// The database connection can also be changed in the app (File > Database
-// connection…); that URL is kept sealed like the other secrets.
+// File > Connection… changes the server or local database. A database URL is
+// kept sealed like the other secrets.
 const {
   app,
   BrowserWindow,
+  WebContentsView,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
   nativeTheme,
   safeStorage,
   shell,
-  utilityProcess
+  utilityProcess,
+  webFrameMain
 } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { serverOrigin, partitionFor, probeServer } = require('./server-url');
+const { startSignIn } = require('./sign-in');
 const { migrate, startDatabase, testConnection } = require('./database');
+const { relayEndpoint, seedScript, startPaseo } = require('./paseo');
 
 const DEFAULT_PORT = 31337;
+const SESSION_COOKIE = 'devone_session';
+// Tells the DevOne page where the built-in Paseo is (src/app/agents/page.tsx).
+const AGENTS_COOKIE = 'devone_agents_local';
+// A page asks for the Remote access dialog by opening this address.
+const REMOTE_ACCESS_URL = 'devone-desktop:remote-access';
+const ui = (name) => path.join(__dirname, 'ui', name + '.html');
 
 let serverProcess = null;
 let database = null;
 let quitting = false;
+// True while the agents and database are shutting down; another quit must wait for that.
+let stopping = false;
 let choosingDatabase = false;
 
 // The boot screen (ui/splash.html) shows what the app is really doing. Stages are
@@ -41,15 +56,41 @@ let mainWindow = null;
 function stage(id, label) {
   const message = { id, label, at: Date.now() };
   splashStages.push(message);
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('splash:stage', message);
+  if (displaying(mainWindow, 'splash')) pageContents(mainWindow).send('splash:stage', message);
 }
 
-ipcMain.handle('splash:stages', (event) => {
-  return mainWindow && event.sender === mainWindow.webContents ? splashStages : [];
-});
+function displaying(win, name) {
+  return Boolean(
+    win && !win.isDestroyed() && pageContents(win).getURL() === pathToFileURL(ui(name)).href
+  );
+}
+
+function fromPage(event, win, name) {
+  return Boolean(
+    win &&
+    !win.isDestroyed() &&
+    event.sender === pageContents(win) &&
+    event.senderFrame &&
+    !event.senderFrame.parent &&
+    event.senderFrame.url === pathToFileURL(ui(name)).href
+  );
+}
+
+ipcMain.handle('splash:stages', (event) =>
+  fromPage(event, mainWindow, 'splash') ? splashStages : []
+);
 
 // Window background before the page paints, so there is no white flash.
 const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#0a0a0b' : '#f4f4f5');
+
+// DevOne draws the top of the window itself; only the minimize, maximize and close buttons are
+// the system's, laid over the page's top right corner. macOS keeps its own title bar.
+const OWN_TITLE_BAR = process.platform === 'win32';
+const windowButtons = (dark) => ({
+  color: '#00000000',
+  symbolColor: dark ? '#ededee' : '#18181b',
+  height: 40
+});
 
 function configPath() {
   return path.join(app.getPath('userData'), 'config.json');
@@ -81,6 +122,7 @@ function readConfig() {
       databaseUrl: '',
       setupDone: false,
       port: DEFAULT_PORT,
+      relay: '',
       env: {}
     };
     fs.writeFileSync(file, JSON.stringify(template, null, 2));
@@ -142,13 +184,6 @@ function customDatabaseUrl(config = readConfig()) {
 function needsDatabaseChoice(config) {
   if (config.setupDone || customDatabaseUrl(config)) return false;
   return !fs.existsSync(path.join(app.getPath('userData'), 'postgres', 'PG_VERSION'));
-}
-
-function markSetupDone() {
-  const config = readConfig();
-  if (!config.setupDone) {
-    fs.writeFileSync(configPath(), JSON.stringify({ ...config, setupDone: true }, null, 2));
-  }
 }
 
 function maskUrl(databaseUrl) {
@@ -239,40 +274,484 @@ async function startLocalServer(config) {
   return origin;
 }
 
-function createWindow() {
+const appPages = new WeakMap();
+
+function pageContents(win) {
+  return appPages.get(win) ?? win.webContents;
+}
+
+// Keep the controls in a local document. The workspace gets its own sandboxed view.
+function installLinuxTitleBar(win, webPreferences) {
+  const page = new WebContentsView({ webPreferences });
+  appPages.set(win, page.webContents);
+  win.contentView.addChildView(page);
+  const layout = () => {
+    const [width, height] = win.getContentSize();
+    page.setBounds({ x: 0, y: 32, width, height: Math.max(0, height - 32) });
+  };
+  layout();
+  win.on('resize', layout);
+  win.on('focus', () => page.webContents.focus());
+  win.once('closed', () => {
+    if (!page.webContents.isDestroyed()) page.webContents.close();
+  });
+  const controls = win.webContents;
+  controls.setWindowOpenHandler(() => ({ action: 'deny' }));
+  controls.on('will-navigate', (event, url) => {
+    event.preventDefault();
+    const titlebar = pathToFileURL(ui('titlebar')).href;
+    if (controls.getURL() !== titlebar) return;
+    if (url === `${titlebar}?close`) win.close();
+    if (url === `${titlebar}?minimize`) win.minimize();
+    if (url === `${titlebar}?fullscreen`) win.setFullScreen(!win.isFullScreen());
+  });
+  void controls.loadFile(ui('titlebar'));
+}
+
+function createWindow(partition) {
+  const linux = process.platform === 'linux';
+  const webPreferences = {
+    preload: path.join(__dirname, 'splash-preload.js'),
+    partition,
+    contextIsolation: true,
+    sandbox: true,
+    nodeIntegration: false
+  };
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 960,
     minHeight: 600,
     show: false,
+    frame: !linux,
     autoHideMenuBar: true,
+    ...(OWN_TITLE_BAR && {
+      titleBarStyle: 'hidden',
+      titleBarOverlay: windowButtons(nativeTheme.shouldUseDarkColors)
+    }),
     // The window and taskbar icon on Windows and Linux (macOS uses the app bundle's).
     icon: path.join(__dirname, 'icon.png'),
     backgroundColor: windowBackground(),
-    webPreferences: {
-      // Only the boot screen gets anything from this; see splash-preload.js.
-      preload: path.join(__dirname, 'splash-preload.js'),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false
+    webPreferences: linux
+      ? { sandbox: true, contextIsolation: true, nodeIntegration: false }
+      : webPreferences
+  });
+  if (linux) installLinuxTitleBar(win, webPreferences);
+  win.once('ready-to-show', () => win.show());
+  void pageContents(win)
+    .loadFile(ui('splash'))
+    .catch(() => {});
+  mainWindow = win;
+  win.once('closed', () => {
+    if (mainWindow === win) {
+      cancelSignIn();
+      mainWindow = null;
     }
   });
-
-  win.once('ready-to-show', () => win.show());
-  win.loadFile(path.join(__dirname, 'ui', 'splash.html'));
   return win;
 }
 
-function openDevOne(win, origin) {
-  // Anything outside DevOne (docs, provider pages) opens in the default browser.
-  const isInternal = (url) => new URL(url).origin === new URL(origin).origin;
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (!isInternal(url)) shell.openExternal(url);
-    return { action: isInternal(url) ? 'allow' : 'deny' };
-  });
-  win.loadURL(origin);
+function parseUrl(address) {
+  try {
+    return new URL(address);
+  } catch {
+    return null;
+  }
 }
+
+function openExternal(address) {
+  const url = parseUrl(address);
+  if (
+    url &&
+    ['https:', 'http:', 'mailto:', 'vscode:'].includes(url.protocol) &&
+    !url.username &&
+    !url.password
+  ) {
+    return shell.openExternal(url.href);
+  }
+}
+
+// The built-in Paseo. DevOne still starts when it can't.
+let agents = null;
+let agentsStarting = null;
+
+function startAgents(config) {
+  const logAgents = (message) => log(`[agents] ${message}`);
+  agentsStarting = Promise.resolve()
+    .then(() =>
+      startPaseo({
+        dataDir: app.getPath('userData'),
+        relay: relayEndpoint(config.relay),
+        password: secret('paseo-password'),
+        log: logAgents
+      })
+    )
+    .then((running) => {
+      agents = running;
+      logAgents(`listening on ${running.origin}`);
+      return running;
+    })
+    .catch((error) => {
+      logAgents(error.message);
+      return null;
+    });
+}
+
+const watched = new WeakSet();
+
+/** Points the DevOne page in this window at the built-in Paseo and signs its frame in. */
+async function shareAgents(win, origin) {
+  const running = await agentsStarting;
+  if (win.isDestroyed()) return;
+  const { cookies } = pageContents(win).session;
+  if (!running) return cookies.remove(origin, AGENTS_COOKIE);
+  await cookies.set({
+    url: origin,
+    name: AGENTS_COOKIE,
+    value: encodeURIComponent(running.origin),
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: origin.startsWith('https:')
+  });
+  if (watched.has(win)) return;
+  watched.add(win);
+  pageContents(win).on('did-frame-finish-load', (_event, isMainFrame, processId, routingId) => {
+    if (isMainFrame || !agents) return;
+    const frame = webFrameMain.fromId(processId, routingId);
+    // The password only goes into our own Paseo's page, shown by our DevOne.
+    if (
+      !frame ||
+      parseUrl(frame.url)?.origin !== agents.origin ||
+      parseUrl(pageContents(win).getURL())?.origin !== origin
+    )
+      return;
+    const signIn = async () => {
+      const dark = await pageContents(win).executeJavaScript(
+        "document.documentElement.classList.contains('dark')"
+      );
+      // The frame reloads on a light/dark change, so the window buttons follow here too.
+      if (OWN_TITLE_BAR) win.setTitleBarOverlay(windowButtons(dark));
+      await frame.executeJavaScript(
+        seedScript({ ...agents, mode: dark ? 'dark' : 'light', parentOrigin: origin })
+      );
+    };
+    void signIn().catch((error) => log(`[agents] ${error}`));
+  });
+}
+
+async function showRemoteAccess() {
+  const options = { type: 'info', title: 'Remote access', message: 'Remote access' };
+  const show = (more) => {
+    const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+    const all = { ...options, ...more };
+    return parent ? dialog.showMessageBox(parent, all) : dialog.showMessageBox(all);
+  };
+  if (!agents) {
+    return show({ detail: `Agents aren’t running. Details are in ${logPath()}` });
+  }
+  if (!agents.relay) {
+    return show({
+      detail: `Remote access is off. Add "relay": "relay.example.com:443" to ${configPath()}, then restart DevOne.`
+    });
+  }
+  let link = '';
+  try {
+    link = await agents.pairingLink();
+  } catch (error) {
+    log(`[agents] ${error}`);
+  }
+  if (!link) return show({ detail: `Could not make a pairing link. Details are in ${logPath()}` });
+  for (;;) {
+    const { response } = await show({
+      detail: `In DevOne on the web, open Agents → Add a device, and paste the pairing link and the password.\n\nRelay: ${agents.relay}\n\nAnyone with both can control this computer. DevOne must stay open.`,
+      buttons: ['Copy pairing link', 'Copy password', 'Close'],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true
+    });
+    if (response === 0) clipboard.writeText(link);
+    else if (response === 1) clipboard.writeText(agents.password);
+    else return;
+  }
+}
+
+function openLocal(win, origin) {
+  pageContents(win).setWindowOpenHandler(({ url }) => {
+    if (url === REMOTE_ACCESS_URL) {
+      void showRemoteAccess();
+      return { action: 'deny' };
+    }
+    if (parseUrl(url)?.origin === origin) return { action: 'allow' };
+    void openExternal(url)?.catch(() => {});
+    return { action: 'deny' };
+  });
+  void shareAgents(win, origin)
+    .catch((error) => log(`[agents] ${error}`))
+    .then(() => (win.isDestroyed() ? undefined : pageContents(win).loadURL(origin)))
+    .catch(() => {});
+}
+
+let remoteConnection = null;
+let signInAttempt = null;
+
+function cancelSignIn() {
+  const current = signInAttempt;
+  signInAttempt = null;
+  current?.controller.abort();
+  current?.cancel();
+  if (remoteConnection) sendConnectionState();
+}
+
+function connectionState() {
+  const current = remoteConnection;
+  if (!current) return null;
+  return {
+    server: current.display,
+    error: current.error,
+    ready: current.ready,
+    checking: current.checking,
+    waiting: Boolean(signInAttempt),
+    canChange: !process.env.DEVONE_URL
+  };
+}
+
+function sendConnectionState() {
+  if (displaying(mainWindow, 'connect')) {
+    pageContents(mainWindow).send('connection:state', connectionState());
+  }
+}
+
+function showConnection(win, connection, error = '') {
+  if (win.isDestroyed() || remoteConnection !== connection) return;
+  connection.error = error;
+  if (displaying(win, 'connect')) sendConnectionState();
+  else
+    void pageContents(win)
+      .loadFile(ui('connect'))
+      .catch(() => {});
+}
+
+async function hasSession(win, origin) {
+  const cookies = await pageContents(win).session.cookies.get({
+    url: origin,
+    name: SESSION_COOKIE
+  });
+  return cookies.some((cookie) => cookie.httpOnly && cookie.path === '/');
+}
+
+async function openRemote(win, connection) {
+  if (!connection.origin) {
+    showConnection(win, connection, connection.invalid);
+    return;
+  }
+  if (connection.checking) return;
+  connection.checking = true;
+  connection.error = '';
+  sendConnectionState();
+  try {
+    await probeServer(connection.origin);
+    if (win.isDestroyed() || remoteConnection !== connection) return;
+    await shareAgents(win, connection.origin).catch((error) => log(`[agents] ${error}`));
+    if (win.isDestroyed() || remoteConnection !== connection) return;
+    connection.ready = true;
+    if (await hasSession(win, connection.origin))
+      await pageContents(win).loadURL(connection.origin);
+    else showConnection(win, connection);
+  } catch (error) {
+    // ERR_ABORTED is normal when the navigation guard sends an expired session to connect.html.
+    if (
+      !win.isDestroyed() &&
+      remoteConnection === connection &&
+      error.code !== 'ERR_ABORTED' &&
+      error.errno !== -3
+    ) {
+      connection.ready = false;
+      showConnection(win, connection, error.message);
+    }
+  } finally {
+    connection.checking = false;
+    sendConnectionState();
+  }
+}
+
+function protectRemotePermissions(session, origin) {
+  const permissions = new Set([
+    'clipboard-read',
+    'clipboard-sanitized-write',
+    'fullscreen',
+    'local-network',
+    'local-network-access',
+    'loopback-network'
+  ]);
+  const isTrustedFrame = (contents, address, isMainFrame) => {
+    if (!contents || contents.isDestroyed() || parseUrl(contents.getURL())?.origin !== origin)
+      return false;
+    const url = parseUrl(address);
+    return (
+      url &&
+      (url.origin === origin ||
+        (!isMainFrame &&
+          ['http:', 'https:'].includes(url.protocol) &&
+          ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
+    );
+  };
+  session.setPermissionRequestHandler((contents, permission, callback, details) => {
+    const allowed =
+      isTrustedFrame(contents, details.requestingUrl, details.isMainFrame) &&
+      (permissions.has(permission) ||
+        (permission === 'media' &&
+          details.mediaTypes?.length === 1 &&
+          details.mediaTypes[0] === 'audio'));
+    callback(Boolean(allowed));
+  });
+  session.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
+    Boolean(
+      isTrustedFrame(contents, requestingOrigin, details.isMainFrame) &&
+      (permissions.has(permission) || (permission === 'media' && details.mediaType === 'audio'))
+    )
+  );
+}
+
+function protectRemoteNavigation(win, connection, primary = true) {
+  const contents = pageContents(win);
+  const { origin } = connection;
+  function classify(address) {
+    const url = parseUrl(address);
+    if (!origin || url?.origin !== origin) {
+      void openExternal(address)?.catch(() => {});
+      return false;
+    }
+    if (url.pathname.startsWith('/api/auth/')) {
+      void openExternal(origin + '/account')?.catch(() => {});
+      return false;
+    }
+    if (url.pathname === '/login' || url.pathname.startsWith('/login/')) {
+      if (primary) showConnection(win, connection);
+      else win.close();
+      return false;
+    }
+    return true;
+  }
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url === REMOTE_ACCESS_URL) {
+      void showRemoteAccess();
+      return { action: 'deny' };
+    }
+    return { action: classify(url) ? 'allow' : 'deny' };
+  });
+  contents.on('did-create-window', (child) => protectRemoteNavigation(child, connection, false));
+  contents.on('will-navigate', (event, address) => {
+    if (!classify(event.url ?? address)) event.preventDefault();
+  });
+  contents.on('will-redirect', (event, address, _inPlace, mainFrame) => {
+    if ((event.isMainFrame ?? mainFrame) && !classify(event.url ?? address)) event.preventDefault();
+  });
+  const afterNavigation = (address) => {
+    if (parseUrl(address)?.origin === origin) classify(address);
+  };
+  contents.on('did-navigate', (_event, address) => afterNavigation(address));
+  contents.on('did-navigate-in-page', (_event, address, mainFrame) => {
+    if (mainFrame) afterNavigation(address);
+  });
+  contents.on('did-fail-load', (_event, errorCode, _description, address, mainFrame) => {
+    if (primary && mainFrame && errorCode !== -3 && parseUrl(address)?.origin === origin) {
+      connection.ready = false;
+      showConnection(
+        win,
+        connection,
+        'Could not load the server. Check your connection and retry.'
+      );
+    }
+  });
+}
+
+function createRemoteWindow(address) {
+  let origin = null;
+  let invalid = '';
+  try {
+    origin = serverOrigin(address);
+  } catch (error) {
+    invalid = error.message;
+  }
+  const win = createWindow(origin ? partitionFor(origin) : 'remote-invalid');
+  const connection = {
+    origin,
+    invalid,
+    display: origin ?? parseUrl(address)?.origin ?? '',
+    ready: false,
+    checking: false,
+    error: ''
+  };
+  remoteConnection = connection;
+  protectRemotePermissions(pageContents(win).session, origin);
+  protectRemoteNavigation(win, connection);
+  void openRemote(win, connection);
+  return win;
+}
+
+ipcMain.handle('connection:get', (event) =>
+  fromPage(event, mainWindow, 'connect') ? connectionState() : null
+);
+ipcMain.handle('connection:settings', (event) => {
+  if (fromPage(event, mainWindow, 'connect') && !process.env.DEVONE_URL) void openSettings();
+});
+ipcMain.handle('connection:retry', (event) => {
+  if (fromPage(event, mainWindow, 'connect') && remoteConnection && !signInAttempt) {
+    void openRemote(mainWindow, remoteConnection);
+  }
+});
+ipcMain.handle('connection:cancel', (event) => {
+  if (fromPage(event, mainWindow, 'connect')) cancelSignIn();
+});
+
+ipcMain.handle('connection:sign-in', async (event) => {
+  const win = mainWindow;
+  const connection = remoteConnection;
+  if (
+    !fromPage(event, win, 'connect') ||
+    !connection?.ready ||
+    connection.checking ||
+    signInAttempt
+  )
+    return;
+  const { origin } = connection;
+  const attempt = { ...startSignIn({ origin, openExternal }), controller: new AbortController() };
+  signInAttempt = attempt;
+  connection.error = '';
+  sendConnectionState();
+  try {
+    const { code, verifier } = await attempt.result;
+    if (signInAttempt !== attempt || win.isDestroyed()) return;
+    const response = await pageContents(win)
+      .session.fetch(origin + '/api/auth/desktop/token', {
+        method: 'POST',
+        credentials: 'include',
+        redirect: 'error',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, verifier }),
+        signal: AbortSignal.any([attempt.controller.signal, AbortSignal.timeout(10_000)])
+      })
+      .catch(() => null);
+    if (signInAttempt !== attempt || win.isDestroyed()) return;
+    if (response?.status !== 204 || !(await hasSession(win, origin))) {
+      throw new Error('DevOne could not finish sign-in. Try again.');
+    }
+    await pageContents(win).session.cookies.flushStore();
+    if (signInAttempt !== attempt || win.isDestroyed()) return;
+    await pageContents(win).loadURL(origin);
+    win.focus();
+  } catch (error) {
+    if (signInAttempt === attempt && !win.isDestroyed()) {
+      const aborted = error.code === 'ERR_ABORTED' || error.errno === -3;
+      if (!aborted) showConnection(win, connection, error.message);
+    }
+  } finally {
+    if (signInAttempt === attempt) {
+      signInAttempt = null;
+      sendConnectionState();
+    }
+  }
+});
 
 // The database connection settings: a small modal window (settings.html) that
 // talks to the handlers below through settings-preload.js.
@@ -280,6 +759,8 @@ let settingsWindow = null;
 let settingsFirstRun = false;
 
 function openSettings({ firstRun = false } = {}) {
+  if (process.env.DEVONE_URL) return Promise.resolve();
+  cancelSignIn();
   if (settingsWindow) {
     settingsWindow.focus();
     return new Promise((resolve) => settingsWindow.once('closed', resolve));
@@ -288,7 +769,7 @@ function openSettings({ firstRun = false } = {}) {
   const parent = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
   settingsWindow = new BrowserWindow({
     width: 760,
-    height: 480,
+    height: 540,
     useContentSize: true,
     backgroundColor: windowBackground(),
     parent,
@@ -297,7 +778,7 @@ function openSettings({ firstRun = false } = {}) {
     minimizable: false,
     maximizable: false,
     autoHideMenuBar: true,
-    title: firstRun ? 'Welcome to DevOne' : 'Database connection',
+    title: firstRun ? 'Welcome to DevOne' : 'Connection',
     // The window's own title bar and frame follow the OS; the content is ours.
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
@@ -308,9 +789,9 @@ function openSettings({ firstRun = false } = {}) {
     }
   });
   settingsWindow.removeMenu();
-  settingsWindow.loadFile(path.join(__dirname, 'ui', 'settings.html'), {
-    query: firstRun ? { firstRun: '1' } : {}
-  });
+  settingsWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  settingsWindow.webContents.on('will-navigate', (event) => event.preventDefault());
+  void settingsWindow.loadFile(ui('settings')).catch(() => {});
   return new Promise((resolve) =>
     settingsWindow.once('closed', () => {
       settingsWindow = null;
@@ -320,13 +801,20 @@ function openSettings({ firstRun = false } = {}) {
 }
 
 function fromSettingsWindow(event) {
-  return Boolean(settingsWindow) && event.sender === settingsWindow.webContents;
+  return !process.env.DEVONE_URL && fromPage(event, settingsWindow, 'settings');
 }
 
 ipcMain.handle('database:get', (event) => {
   if (!fromSettingsWindow(event)) return null;
-  const url = customDatabaseUrl();
-  return { custom: Boolean(url), url: maskUrl(url), firstRun: settingsFirstRun };
+  const config = readConfig();
+  // Opening a remote connection never needs to unlock local secrets.
+  const databaseUrl = config.url ? '' : customDatabaseUrl(config);
+  return {
+    custom: Boolean(databaseUrl),
+    url: maskUrl(databaseUrl),
+    server: config.url,
+    firstRun: settingsFirstRun
+  };
 });
 
 ipcMain.handle('database:test', async (event, url) => {
@@ -339,28 +827,47 @@ ipcMain.handle('database:test', async (event, url) => {
   }
 });
 
+ipcMain.handle('server:save', async (event, url) => {
+  if (!fromSettingsWindow(event)) return { ok: false, error: 'Not allowed' };
+  try {
+    const origin = serverOrigin(url);
+    await probeServer(origin);
+    if (!fromSettingsWindow(event)) return { ok: false, error: 'Connection settings closed' };
+    fs.writeFileSync(
+      configPath(),
+      JSON.stringify({ ...readConfig(), url: origin, setupDone: true }, null, 2)
+    );
+    setImmediate(() => {
+      app.relaunch();
+      app.quit();
+    });
+    return { ok: true, restart: true };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+});
+
 // mode "builtin" goes back to the app's own PostgreSQL; "custom" uses `url`, or the
 // URL already saved when `url` is empty. Either way the app restarts to apply it.
 ipcMain.handle('database:save', async (event, { mode, url }) => {
-  if (!fromSettingsWindow(event)) return { ok: false, error: 'Not allowed' };
+  if (!fromSettingsWindow(event) || !['builtin', 'custom'].includes(mode)) {
+    return { ok: false, error: 'Not allowed' };
+  }
   try {
     if (mode === 'custom') {
       const next = String(url ?? '').trim() || customDatabaseUrl();
       if (!next) return { ok: false, error: 'Enter a PostgreSQL connection URL.' };
       await testConnection(next);
+      if (!fromSettingsWindow(event)) return { ok: false, error: 'Connection settings closed' };
       writeSealed('database-url', next);
     } else {
       removeSealed('database-url');
     }
-    // A databaseUrl in config.json would otherwise still apply.
-    const config = readConfig();
-    if (config.databaseUrl) {
-      fs.writeFileSync(configPath(), JSON.stringify({ ...config, databaseUrl: '' }, null, 2));
-    }
+    const config = { ...readConfig(), url: '', databaseUrl: '', setupDone: true };
+    fs.writeFileSync(configPath(), JSON.stringify(config, null, 2));
     log(
       `Database connection changed to ${mode === 'custom' ? 'a custom PostgreSQL' : 'the built-in database'}`
     );
-    markSetupDone();
     if (settingsFirstRun) {
       // First launch: nothing is running yet, so carry on starting instead of restarting.
       setImmediate(() => settingsWindow?.close());
@@ -376,7 +883,7 @@ ipcMain.handle('database:save', async (event, { mode, url }) => {
   }
 });
 
-function buildMenu(canEditDatabase) {
+function buildMenu(canEditConnection) {
   const isMac = process.platform === 'darwin';
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -385,13 +892,17 @@ function buildMenu(canEditDatabase) {
         label: 'File',
         submenu: [
           {
-            label: 'Database connection…',
-            enabled: canEditDatabase,
+            label: 'Connection…',
+            enabled: canEditConnection,
             click: () => void openSettings()
           },
           { type: 'separator' },
           isMac ? { role: 'close' } : { role: 'quit' }
         ]
+      },
+      {
+        label: 'Agents',
+        submenu: [{ label: 'Remote access…', click: () => void showRemoteAccess() }]
       },
       { role: 'editMenu' },
       { role: 'viewMenu' },
@@ -417,23 +928,29 @@ if (!gotLock) {
     let config = null;
     try {
       config = readConfig();
-      const remote = process.env.DEVONE_URL || config.url;
-      buildMenu(!remote);
-      if (!remote && needsDatabaseChoice(config)) {
+      buildMenu(!process.env.DEVONE_URL);
+      if (!(process.env.DEVONE_URL || config.url) && needsDatabaseChoice(config)) {
         choosingDatabase = true;
         await openSettings({ firstRun: true });
         choosingDatabase = false;
+        if (quitting) return;
         config = readConfig();
       }
-      win = createWindow();
-      mainWindow = win;
-      if (remote) stage('open', 'Opening DevOne');
-      const origin = remote ? remote.replace(/\/$/, '') : await startLocalServer(config);
-
-      openDevOne(win, origin);
-      app.on('activate', () => {
-        if (BrowserWindow.getAllWindows().length === 0) openDevOne(createWindow(), origin);
-      });
+      startAgents(config);
+      const remote = process.env.DEVONE_URL || config.url;
+      if (remote) {
+        win = createRemoteWindow(remote);
+        app.on('activate', () => {
+          if (!mainWindow) createRemoteWindow(remote);
+        });
+      } else {
+        win = createWindow();
+        const origin = await startLocalServer(config);
+        openLocal(win, origin);
+        app.on('activate', () => {
+          if (!mainWindow) openLocal(createWindow(), origin);
+        });
+      }
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       log(`Startup failed: ${error instanceof Error ? error.stack : detail}`);
@@ -447,7 +964,7 @@ if (!gotLock) {
           title: 'DevOne could not start',
           message: 'DevOne could not start',
           detail: message,
-          buttons: ['Database connection…', 'Quit'],
+          buttons: ['Connection…', 'Quit'],
           defaultId: 0,
           cancelId: 1
         });
@@ -465,16 +982,28 @@ if (!gotLock) {
     if (process.platform !== 'darwin') app.quit();
   });
 
-  // Stop the server, then shut the database down cleanly before quitting.
+  // Stop the agents and the server, then shut the database down cleanly before quitting.
   app.on('before-quit', (event) => {
     quitting = true;
+    cancelSignIn();
     serverProcess?.kill();
-    if (!database) return;
+    if (stopping) return event.preventDefault();
+    if (!database && !agentsStarting) return;
     event.preventDefault();
-    const { stop } = database;
+    stopping = true;
+    const pending = agentsStarting;
+    const stopDatabase = database?.stop;
     database = null;
-    stop()
-      .catch((error) => log(`[postgres] could not stop cleanly: ${error}`))
-      .finally(() => app.quit());
+    agentsStarting = null;
+    agents = null;
+    Promise.all([
+      pending
+        ?.then((running) => running?.stop())
+        .catch((error) => log(`[agents] could not stop cleanly: ${error}`)),
+      stopDatabase?.().catch((error) => log(`[postgres] could not stop cleanly: ${error}`))
+    ]).finally(() => {
+      stopping = false;
+      app.quit();
+    });
   });
 }

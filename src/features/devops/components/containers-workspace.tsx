@@ -61,7 +61,9 @@ export function ContainersWorkspace({ projectId, hosts, policy }: ContainersWork
             : t('devops.terminal.ownersOnly')}
           {policy.isOwner && (
             <Link
-              href={`/projects/${projectId}/settings?tab=devops`}
+              href={`/settings?section=project&project=${projectId}&tab=devops`}
+              scroll={false}
+              prefetch={false}
               className='underline underline-offset-4'
             >
               {t('devops.terminal.changeInSettings')}
