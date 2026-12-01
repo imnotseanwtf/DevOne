@@ -1,0 +1,9 @@
+export * from "./protocol";
+export * from "./build-chats";
+export {
+  EmbeddedBridgeProvider,
+  useEmbeddedBridge,
+  useIsEmbedded,
+  type EmbeddedBridgeState,
+} from "./provider";
+export { activeChatKey } from "./routes";
