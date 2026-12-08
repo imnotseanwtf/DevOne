@@ -134,6 +134,18 @@ async function resolveIdentity(
   return { ok: true, userId: user.id };
 }
 
+/**
+ * A unique-key race or a serializable conflict, worth running the transaction again. With the
+ * pg driver adapter a conflict found at COMMIT arrives as a raw DriverAdapterError, not P2034.
+ */
+function isRetryableConflict(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    return error.code === 'P2002' || error.code === 'P2034';
+  }
+  const cause = (error as { cause?: { kind?: string; originalCode?: string } } | null)?.cause;
+  return cause?.kind === 'TransactionWriteConflict' || cause?.originalCode === '40001';
+}
+
 export async function resolveClerkSignIn(
   identity: ClerkIdentity,
   intent: ClerkIntent,
@@ -152,11 +164,7 @@ export async function resolveClerkSignIn(
       }
       return result;
     } catch (error) {
-      if (
-        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-        !['P2002', 'P2034'].includes(error.code)
-      )
-        throw error;
+      if (!isRetryableConflict(error)) throw error;
     }
   }
   return { ok: false, reason: 'unavailable' };
