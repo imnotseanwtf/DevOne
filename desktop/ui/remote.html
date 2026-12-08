@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src file: 'unsafe-inline'; font-src file:; img-src data:; script-src 'unsafe-inline'"
+    />
+    <title>Remote access</title>
+    <link rel="stylesheet" href="shared.css" />
+    <style>
+      body {
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+      main {
+        width: min(100%, 380px);
+        padding: 28px;
+        background: var(--raised);
+        border: 1px solid var(--line);
+        border-radius: var(--r-box);
+      }
+      h1,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .lead {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .qr {
+        margin-top: 20px;
+        display: grid;
+        place-items: center;
+        padding: 12px;
+        background: #fff;
+        border-radius: var(--r-ctl);
+      }
+      .qr img {
+        image-rendering: pixelated;
+      }
+      .facts {
+        margin: 14px 0 0;
+        display: grid;
+        gap: 6px;
+        font-size: 13px;
+      }
+      .facts div {
+        display: flex;
+        gap: 12px;
+      }
+      .facts dt {
+        width: 64px;
+        flex-shrink: 0;
+        color: var(--muted);
+      }
+      .facts dd {
+        margin: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        user-select: text;
+      }
+      .facts code {
+        font-family: 'Geist Mono', monospace;
+        color: var(--text);
+      }
+      .actions {
+        margin-top: 20px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      button {
+        padding: 9px 14px;
+        border-radius: var(--r-ctl);
+        border: 1px solid var(--line-strong);
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+        font: inherit;
+        font-weight: 500;
+      }
+      button:hover {
+        background: var(--accent-soft);
+      }
+      button:active {
+        transform: scale(0.98);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+      .primary:hover {
+        background: var(--accent);
+        filter: brightness(1.08);
+      }
+      #status {
+        margin-top: 12px;
+        min-height: 18px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .warn {
+        margin-top: 16px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Remote access</h1>
+      <p class="lead">
+        Scan with the Paseo app, or in DevOne on the web open Agents → Add a device and paste the
+        link and password.
+      </p>
+      <div class="qr"><img id="qr" alt="Pairing QR code" /></div>
+      <dl class="facts">
+        <div>
+          <dt>Password</dt>
+          <dd><code id="secret"></code></dd>
+        </div>
+        <div>
+          <dt>Relay</dt>
+          <dd><code id="relay"></code></dd>
+        </div>
+      </dl>
+      <div class="actions">
+        <button id="link" class="primary">Copy link</button>
+        <button id="password">Copy password</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p class="warn">Anyone with both can control this computer. DevOne must stay open.</p>
+    </main>
+    <script>
+      const { get, copy } = window.devoneRemote;
+      const element = (id) => document.getElementById(id);
+      get().then((state) => {
+        if (!state) return;
+        element('qr').src = state.qr;
+        element('relay').textContent = state.relay;
+        element('secret').textContent = state.password;
+      });
+      for (const [id, done] of [
+        ['link', 'Link copied.'],
+        ['password', 'Password copied.']
+      ]) {
+        element(id).onclick = async () => {
+          element('status').textContent = (await copy(id)) ? done : 'Could not copy.';
+        };
+      }
+    </script>
+  </body>
+</html>

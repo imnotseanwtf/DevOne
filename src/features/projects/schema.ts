@@ -16,4 +16,5 @@ export type ParsedProjectInput = z.output<typeof projectSchema>;
 export interface ProjectActionResult {
   ok: boolean;
   error?: string;
+  projectId?: string;
 }

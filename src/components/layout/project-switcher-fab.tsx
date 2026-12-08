@@ -27,14 +27,9 @@ import {
   SidebarMenuItem,
   useSidebar
 } from '@/components/ui/sidebar';
-import {
-  linkRepositoryToNewProjectAction,
-  listAllProviderRepositoriesAction
-} from '@/features/git/actions';
-import type { LinkableRepository } from '@/features/git/components/link-repository-form';
-import { RepositoryPicker, suggestProjectName } from '@/features/git/components/repository-picker';
+import { createProjectAction } from '@/features/projects/actions';
 import { useParams, usePathname, useRouter } from 'next/navigation';
-import { Suspense, useEffect, useState, useTransition, type TransitionStartFunction } from 'react';
+import { Suspense, useState, useTransition, type TransitionStartFunction } from 'react';
 
 export interface FabProject {
   id: string;
@@ -165,11 +160,13 @@ function MenuInner({ projects, selectedId }: ProjectSwitcherProps) {
           <DialogContent className='max-h-[85svh] overflow-y-auto sm:max-w-md'>
             <DialogHeader>
               <DialogTitle>Create project</DialogTitle>
-              <DialogDescription>Link a repository to start a new project.</DialogDescription>
+              <DialogDescription>
+                Name it now. You can link a repository any time.
+              </DialogDescription>
             </DialogHeader>
 
             <div className='space-y-4'>
-              <StartFromRepo
+              <StartEmpty
                 pending={pending}
                 startTransition={startTransition}
                 onCreated={(projectId) => {
@@ -186,7 +183,7 @@ function MenuInner({ projects, selectedId }: ProjectSwitcherProps) {
   );
 }
 
-function StartFromRepo({
+function StartEmpty({
   pending,
   startTransition,
   onCreated
@@ -195,108 +192,48 @@ function StartFromRepo({
   startTransition: TransitionStartFunction;
   onCreated: (projectId: string) => void;
 }) {
-  const [repos, setRepos] = useState<LinkableRepository[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [selected, setSelected] = useState('');
   const [name, setName] = useState('');
-  const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string>();
 
-  useEffect(() => {
-    let cancelled = false;
-    startTransition(async () => {
-      const result = await listAllProviderRepositoriesAction();
-      if (cancelled) return;
-      if (result.ok) {
-        setRepos(result.repositories);
-        setSelected((current) => {
-          if (current) return current;
-          const first = result.repositories[0];
-          return first ? `${first.connectionId}:${first.providerRepositoryId}` : '';
-        });
-      } else {
-        setFailed(true);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [startTransition]);
-
-  if (failed) return null;
-
-  const active = repos?.find(
-    (repository) => `${repository.connectionId}:${repository.providerRepositoryId}` === selected
-  );
-  const suggestion = suggestProjectName(active?.fullName ?? '');
-
   return (
-    <div className='space-y-3 border-t pt-4'>
-      <p className='text-xs font-semibold tracking-wide uppercase'>Start from a repository</p>
-      {!repos ? (
-        <p className='text-muted-foreground text-sm'>Loading repositories…</p>
-      ) : repos.length === 0 ? (
-        <p className='text-muted-foreground text-sm'>
-          No repositories reachable. Sign in with a token that can see one.
-        </p>
-      ) : (
-        <form
-          className='space-y-3'
-          onSubmit={(event) => {
-            event.preventDefault();
-            setError(undefined);
-            const [connectionId, ...rest] = selected.split(':');
-            const projectName = (touched ? name : name || suggestion).trim();
-            startTransition(async () => {
-              const result = await linkRepositoryToNewProjectAction({
-                connectionId,
-                providerRepositoryId: rest.join(':'),
-                projectName: projectName || undefined
-              });
-              if (!result.ok || !result.projectId) {
-                setError(result.error ?? 'Could not create the project');
-                return;
-              }
-              onCreated(result.projectId);
-            });
-          }}
-        >
-          <RepositoryPicker
-            repositories={repos}
-            value={selected}
-            onChange={(next) => {
-              setSelected(next);
-              if (!touched) setName('');
-            }}
+    <form
+      className='space-y-3'
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError(undefined);
+        startTransition(async () => {
+          const result = await createProjectAction({ name });
+          if (!result.ok || !result.projectId) {
+            setError(result.error ?? 'Could not create the project');
+            return;
+          }
+          onCreated(result.projectId);
+        });
+      }}
+    >
+      <div className='space-y-2'>
+        <Label htmlFor='fab-empty-project-name'>Project name</Label>
+        <div className='flex gap-2'>
+          <Input
+            id='fab-empty-project-name'
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={80}
+            minLength={2}
+            required
+            autoComplete='off'
             disabled={pending}
-            placeholder='Search repositories…'
           />
-          <div className='space-y-2'>
-            <Label htmlFor='fab-project-name'>Project name</Label>
-            <Input
-              id='fab-project-name'
-              value={touched ? name : name || suggestion}
-              onChange={(event) => {
-                setTouched(true);
-                setName(event.target.value);
-              }}
-              maxLength={80}
-              minLength={2}
-              required
-              autoComplete='off'
-              disabled={pending}
-            />
-          </div>
-          {error && (
-            <Alert variant='destructive'>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          <Button type='submit' disabled={pending} className='w-full'>
-            {pending ? 'Creating…' : 'Create project & link'}
+          <Button type='submit' disabled={pending || name.trim().length < 2}>
+            {pending ? 'Creating…' : 'Create'}
           </Button>
-        </form>
+        </div>
+      </div>
+      {error && (
+        <Alert variant='destructive'>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
-    </div>
+    </form>
   );
 }

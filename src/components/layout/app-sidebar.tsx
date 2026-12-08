@@ -24,7 +24,7 @@ import {
 import { navGroups } from '@/config/nav-config';
 import {
   PASEO_OPEN_ADD_PROJECT,
-  PASEO_OPEN_NEW,
+  newChatTarget,
   PASEO_OPEN_SCHEDULES
 } from '@/features/agents/bridge';
 import { useAgentFrame } from '@/features/agents/components/agent-frame-provider';
@@ -111,7 +111,10 @@ export default function AppSidebar({
               >
                 <Icons.folderPlus aria-hidden='true' />
               </IconAction>
-              <IconAction label={t('agents.newChat')} onClick={() => openInPaseo(PASEO_OPEN_NEW)}>
+              <IconAction
+                label={t('agents.newChat')}
+                onClick={() => openInPaseo(newChatTarget(selected?.repositoryUrls ?? []))}
+              >
                 <Icons.edit aria-hidden='true' />
               </IconAction>
             </>

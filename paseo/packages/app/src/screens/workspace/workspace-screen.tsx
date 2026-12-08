@@ -66,6 +66,8 @@ import { SplitContainer } from "@/components/split-container";
 import { RetainedPanel } from "@/components/retained-panel";
 import { WorkspaceActions } from "@/git/workspace-actions";
 import { WorkspaceOpenInEditorButton } from "@/workspace/open-in-editor/button";
+import { useIsEmbedded } from "@/embedded-bridge";
+import { WorkspacePanel } from "@/embedded-bridge/workspace-panel";
 import { WorkspaceScriptsButton, useWorkspaceScriptActions } from "@/screens/workspace/scripts";
 import { ImportSessionSheet } from "@/components/import-session-sheet";
 import { useNavigateToImportedAgent } from "@/hooks/use-import-session";
@@ -3243,38 +3245,74 @@ function WorkspaceScreenContent({
     expanded: isExplorerSidebarShowing,
     onToggle: handleToggleExplorerSidebar,
   });
+  const isEmbedded = useIsEmbedded();
+  const handleOpenChangesView = useCallback(() => {
+    if (!persistenceKey || !isGitCheckout) return;
+    openExplorerSidebarView({ isCompact: isMobile, workspaceKey: persistenceKey, view: "changes" });
+  }, [persistenceKey, isGitCheckout, isMobile]);
   const headerRight = useMemo(
     () => (
       <View style={styles.headerRight}>
         <PluginHeaderButtons serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
-        {workspaceDescriptor && workspaceDescriptor.scripts.length > 0 ? (
-          <WorkspaceScriptsButton
-            actions={scriptActions}
-            scripts={workspaceDescriptor.scripts}
-            liveTerminalIds={liveTerminalIds}
-            onViewTerminal={handleViewScriptTerminal}
-            onOpenUrlInBrowserTab={handleOpenUrlInBrowserTab}
-            hideLabels
-          />
-        ) : null}
-        {workspaceDirectory ? (
-          <WorkspaceOpenInEditorButton
+        {isEmbedded && workspaceDirectory ? (
+          <WorkspacePanel
             serverId={normalizedServerId}
+            workspaceId={normalizedWorkspaceId}
             cwd={workspaceDirectory}
             projectId={workspaceDescriptor?.projectId ?? null}
-            activeFile={activeFileLocation}
-            hideLabels
+            branchName={currentBranchName}
+            isGitCheckout={isGitCheckout}
+            diffStat={workspaceDescriptor?.diffStat ?? null}
+            scripts={workspaceDescriptor?.scripts ?? []}
+            scriptActions={scriptActions}
+            canOpenPastAgents={canOpenImportSheet}
+            onOpenPastAgents={openImportSheet}
+            onOpenChanges={handleOpenChangesView}
+            onAddScript={handleOpenSetupTab}
           />
         ) : null}
-        {workspaceDirectory ? (
+        {isEmbedded ? null : (
           <>
-            <WorkspaceActions serverId={normalizedServerId} cwd={workspaceDirectory} />
-            {workspaceActionsInBar ? null : explorerControls.headerAction}
+            {workspaceDescriptor && workspaceDescriptor.scripts.length > 0 ? (
+              <WorkspaceScriptsButton
+                actions={scriptActions}
+                scripts={workspaceDescriptor.scripts}
+                liveTerminalIds={liveTerminalIds}
+                onViewTerminal={handleViewScriptTerminal}
+                onOpenUrlInBrowserTab={handleOpenUrlInBrowserTab}
+                hideLabels
+              />
+            ) : null}
+            {workspaceDirectory ? (
+              <WorkspaceOpenInEditorButton
+                serverId={normalizedServerId}
+                cwd={workspaceDirectory}
+                projectId={workspaceDescriptor?.projectId ?? null}
+                activeFile={activeFileLocation}
+                hideLabels
+              />
+            ) : null}
+            {workspaceDirectory ? (
+              <>
+                <WorkspaceActions serverId={normalizedServerId} cwd={workspaceDirectory} />
+                {workspaceActionsInBar ? null : explorerControls.headerAction}
+              </>
+            ) : null}
           </>
-        ) : null}
+        )}
+        {isEmbedded && workspaceDirectory && !workspaceActionsInBar
+          ? explorerControls.headerAction
+          : null}
       </View>
     ),
     [
+      isEmbedded,
+      currentBranchName,
+      isGitCheckout,
+      canOpenImportSheet,
+      openImportSheet,
+      handleOpenChangesView,
+      handleOpenSetupTab,
       workspaceDescriptor,
       normalizedServerId,
       normalizedWorkspaceId,

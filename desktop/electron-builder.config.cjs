@@ -19,6 +19,7 @@ module.exports = {
     'server-url.js',
     'sign-in.js',
     'settings-preload.js',
+    'remote-preload.js',
     'splash-preload.js',
     'ui/**',
     'icon.png',

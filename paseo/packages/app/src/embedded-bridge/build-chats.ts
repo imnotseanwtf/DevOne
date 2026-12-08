@@ -56,6 +56,18 @@ function remoteKey(agent: Agent, workspace: WorkspaceDescriptor | null): { repo?
   return remote ? { repo: `remote:${remote.host}/${remote.path}` } : {};
 }
 
+/**
+ * The workspace's remote as DevOne's repository key: `host/path`, lower-case, no `.git`. Must
+ * match `repositoryKey` in DevOne's src/features/agents/bridge.ts.
+ */
+export function workspaceRepositoryKey(workspace: WorkspaceDescriptor): string | null {
+  const address = workspace.gitRuntime?.remoteUrl ?? workspace.project?.checkout?.remoteUrl;
+  const remote = address ? parseGitRemoteLocation(address) : null;
+  if (!remote) return null;
+  const path = remote.path.replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
+  return path ? `${remote.host}/${path}`.toLowerCase() : null;
+}
+
 /** Build one bridge chat from an agent; `workspace` supplies branch, project and remote. */
 export function agentToChat(agent: Agent, workspace: WorkspaceDescriptor | null): BridgeChat {
   const checkout = agent.projectPlacement?.checkout;

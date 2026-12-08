@@ -49,9 +49,9 @@ export async function createProjectAction(input: ProjectInput): Promise<ProjectA
   }
 
   try {
-    await createProjectForUser(user.id, parsed.data);
+    const project = await createProjectForUser(user.id, parsed.data);
     refreshProjects();
-    return { ok: true };
+    return { ok: true, projectId: project.id };
   } catch {
     return { ok: false, error: 'Could not create the project' };
   }

@@ -2,13 +2,11 @@ import { DevOneMark } from '@/components/brand/devone-mark';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { LoginForm } from '@/features/auth/components/login-form';
 import { ClerkButton } from '@/features/auth/components/clerk-button';
 import { clerkRegistrationDecision } from '@/features/auth/clerk-service';
 import { getClerkConfig } from '@/lib/auth/clerk';
 import { afterSignInPath } from '@/lib/auth/desktop-login';
 import { getT } from '@/i18n/server';
-import { oauthSignInProviders } from '@/features/auth/service';
 import { StartDemoCard } from '@/features/demo/components/start-demo-card';
 import { isDemoMode } from '@/lib/demo';
 import { getCurrentUser } from '@/lib/auth/session';
@@ -33,7 +31,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
   const clerk = getClerkConfig();
   const t = await getT();
-  const initialError = typeof error === 'string' ? error.slice(0, 300) : undefined;
   const knownError = {
     unknown: 'auth.clerk.unknown',
     cancelled: 'auth.clerk.cancelled',
@@ -89,13 +86,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               )}
             </div>
           ) : (
-            <LoginForm oauthProviders={oauthSignInProviders()} initialError={initialError} />
-          )}
-          {!clerk && (
-            <p className='text-muted-foreground mt-5 text-center text-xs leading-relaxed'>
-              Either way, the provider token is validated server-side and encrypted before storage.
-              It is never used as your browser session.
-            </p>
+            <Alert variant='destructive'>
+              <AlertDescription>
+                Sign-in is not set up. Set DEVONE_CLERK_ISSUER, DEVONE_CLERK_CLIENT_ID,
+                DEVONE_CLERK_CLIENT_SECRET and DEVONE_APP_URL, then restart.
+              </AlertDescription>
+            </Alert>
           )}
         </CardContent>
       </Card>

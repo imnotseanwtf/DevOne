@@ -26,7 +26,13 @@ Add a line here for every change, as the license asks.
   from localStorage `@paseo:embedded-parents` (`{ parents: [...] }`) and a `devone.json`
   (`{ parents: [...] }`) next to the web page. Opened directly or framed by anyone else, Paseo
   behaves as before and sends nothing. `app/_layout.tsx` hides `LeftSidebar` when embedded, and `components/headers/sidebar-menu-toggle.tsx` hides its toggle; new
-  `useSidebarLayout` in `embedded-bridge/sidebar.ts`.
+  `useSidebarLayout` in `embedded-bridge/sidebar.ts`. `new:<keys>` opens the new-chat page in the
+  first Paseo project with a workspace on one of the space-separated repository keys.
+- `packages/app`: when embedded, the workspace header shows one menu,
+  `embedded-bridge/workspace-panel.tsx` (host, open in editor, project scripts, branch, commit/push/PR,
+  changes, previous agents), in place of the separate scripts, open-in-editor and git buttons
+  (`screens/workspace/workspace-screen.tsx`). `workspace/open-in-editor/button.tsx` moved its
+  target logic into an exported `useWorkspaceOpenTargets` hook so the menu can share it.
 
 ## Taking a new Paseo release
 

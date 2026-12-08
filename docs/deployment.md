@@ -93,7 +93,7 @@ Back up PostgreSQL and `DEVONE_ENCRYPTION_KEY` before upgrading. An older releas
 the migrated database until the first Clerk-only user is created or a stored Git token is removed.
 If either change occurred, restore the backup before rolling back to an older release.
 
-## Sign in with Clerk (optional)
+## Sign in with Clerk (required)
 
 1. Create a Clerk application and enable the sign-in methods your users should have, such as GitHub.
 2. In the Clerk dashboard, create a confidential OAuth application. Set the redirect URI to
@@ -122,7 +122,7 @@ Existing linked users must keep the original Git connection and a token that can
 Complete Clerk linking before changing the sign-in GitLab URL. The original GitLab host is part
 of the DevOne sign-in identity.
 
-A configured Clerk installation accepts only Clerk for new sign-ins. Changing the Clerk instance
+Clerk is the only sign-in. Without the Clerk variables the login page shows a setup message. Changing the Clerk instance
 requires relinking from an existing authenticated session. Keep the old instance available for recovery of Clerk-only accounts, which have no
 Git sign-in. To recover legacy sign-in after a Clerk configuration problem, unset the Clerk
 variables and restart the web service. Clerk-only users need their configured Clerk instance to

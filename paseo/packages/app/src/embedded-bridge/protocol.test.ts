@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  newChatRepositoryKeys,
   FRAME_SOURCE,
   MAX_CHATS,
   OPEN_ADD_PROJECT,
@@ -230,5 +231,16 @@ describe("frameStateMessage", () => {
     expect(msg.chats.length).toBe(50);
     expect(msg.connected).toBe(true);
     expect(msg.activeKey).toBeNull();
+  });
+});
+
+describe("newChatRepositoryKeys", () => {
+  it("reads the repository keys of a new-chat target", () => {
+    expect(newChatRepositoryKeys("new:github.com/a/b GitLab.com/c/d")).toEqual([
+      "github.com/a/b",
+      "gitlab.com/c/d",
+    ]);
+    expect(newChatRepositoryKeys("new")).toBeNull();
+    expect(newChatRepositoryKeys("schedules")).toBeNull();
   });
 });

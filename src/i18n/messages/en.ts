@@ -435,8 +435,9 @@ export const en = {
         'This Clerk account or your DevOne account is already linked to a different account.'
     },
     desktop: {
-      open: 'Open DevOne Desktop',
-      description: 'Sign in to Desktop as @{username} on {server}.'
+      open: 'Open Desktop',
+      title: 'Open DevOne Desktop?',
+      hint: 'Desktop will be signed in to this account.'
     }
   },
   account: {

@@ -12,7 +12,7 @@ export default async function DesktopLoginPage() {
   const server = appUrl ? new URL(appUrl).host : ((await headers()).get('host') ?? 'DevOne');
   return (
     <main className='bg-background text-foreground flex min-h-svh items-center justify-center p-4'>
-      <DesktopApproval username={user.username} server={server} />
+      <DesktopApproval user={user} server={server} />
     </main>
   );
 }

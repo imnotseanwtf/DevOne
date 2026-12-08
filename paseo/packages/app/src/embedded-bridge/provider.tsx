@@ -32,11 +32,12 @@ import {
   OPEN_SETTINGS,
   frameStateMessage,
   isAllowedOrigin,
+  newChatRepositoryKeys,
   parseAllowedParents,
   parseParentMessage,
   type FrameStateMessage,
 } from "./protocol";
-import { agentToChat, parseChatKey } from "./build-chats";
+import { agentToChat, parseChatKey, workspaceRepositoryKey } from "./build-chats";
 import { activeChatKey } from "./routes";
 import type { BridgeChat } from "./protocol";
 
@@ -97,6 +98,20 @@ function useConnected(): boolean {
   const serverIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
   const statuses = useHostRuntimeConnectionStatuses(serverIds);
   return [...statuses.values()].includes("online");
+}
+
+/** The new-chat page for the first Paseo project with a workspace on one of these remotes. */
+function newChatInRepository(keys: readonly string[]) {
+  const wanted = new Set(keys);
+  for (const [serverId, session] of Object.entries(useSessionStore.getState().sessions)) {
+    for (const workspace of session.workspaces.values()) {
+      const key = workspaceRepositoryKey(workspace);
+      if (key && wanted.has(key)) {
+        return buildNewWorkspaceRoute({ serverId, projectId: workspace.projectId });
+      }
+    }
+  }
+  return buildNewWorkspaceRoute();
 }
 
 function useChats(): BridgeChat[] {
@@ -166,6 +181,11 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
     };
     if (Object.hasOwn(routes, target)) {
       router.push(routes[target]!() as never);
+      return;
+    }
+    const repositoryKeys = newChatRepositoryKeys(target);
+    if (repositoryKeys) {
+      router.push(newChatInRepository(repositoryKeys) as never);
       return;
     }
     const parsed = parseChatKey(target);

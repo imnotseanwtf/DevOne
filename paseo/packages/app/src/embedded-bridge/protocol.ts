@@ -118,6 +118,19 @@ export function parseParentMessage(
   return null;
 }
 
+/**
+ * `new:<keys>` asks for a new chat in the project whose workspace remote matches one of the
+ * space-separated repository keys. Returns the keys, or null for any other target.
+ */
+export function newChatRepositoryKeys(target: string): string[] | null {
+  if (!target.startsWith(`${OPEN_NEW}:`)) return null;
+  return target
+    .slice(OPEN_NEW.length + 1)
+    .split(" ")
+    .map((key) => key.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 export function isOpenTarget(target: string): boolean {
   return typeof target === "string" && target.trim().length > 0;
 }

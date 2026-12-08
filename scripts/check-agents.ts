@@ -146,6 +146,7 @@ for (const [link, password] of [
 import {
   chatsInRepositories,
   repositoryKey,
+  newChatTarget,
   isPaseoChat,
   chatAge,
   DEVONE_SOURCE,
@@ -333,6 +334,8 @@ assert.equal(repositoryKey('https://GitHub.com/Acme/Shop.git'), 'github.com/acme
 assert.equal(repositoryKey('remote:github.com/acme/shop#subdir:web'), 'github.com/acme/shop');
 assert.equal(repositoryKey('remote:git.example.com:2222/team/shop'), 'git.example.com/team/shop');
 assert.equal(repositoryKey('/home/someone/shop'), null);
+assert.equal(newChatTarget(['https://github.com/Acme/Shop']), 'new:github.com/acme/shop');
+assert.equal(newChatTarget([]), 'new');
 assert.equal(repositoryKey('https://github.com/'), null);
 const inShop = { ...chat, key: 'a', repo: 'remote:github.com/acme/shop' };
 assert.deepEqual(

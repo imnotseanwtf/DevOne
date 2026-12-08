@@ -3,7 +3,9 @@
  *
  * DevOne (parent) → frame: `{ source: 'devone', type: 'hello' }` and
  * `{ source: 'devone', type: 'open', target }`, where `target` is a chat key from the
- * list or `'new'`, `'add-project'`, `'schedules'`, `'settings'`, `'history'`.
+ * list or `'new'`, `'add-project'`, `'schedules'`, `'settings'`, `'history'`. `'new:<keys>'`
+ * starts the chat in the workspace whose remote matches one of the space-separated
+ * {@link repositoryKey}s, falling back to a plain new chat.
  *
  * Frame (Paseo) → DevOne: `{ source: 'paseo', type: 'state', connected, activeKey, chats }`,
  * each chat `{ key, title, project, branch, provider, status, updatedAt }`, sent on hello
@@ -94,6 +96,12 @@ export function repositoryKey(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** A new chat in the project's repository when it has one, else a plain new chat. */
+export function newChatTarget(webUrls: readonly string[]): string {
+  const keys = [...new Set(webUrls.map(repositoryKey).filter(Boolean))];
+  return keys.length > 0 ? `${PASEO_OPEN_NEW}:${keys.join(' ')}` : PASEO_OPEN_NEW;
 }
 
 /** The chats working in one of a project's repositories. */

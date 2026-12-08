@@ -56,25 +56,42 @@ export function ChatList({
   }
 
   const own = project ? chatsInRepositories(chats, project.repositoryUrls) : chats;
-  const shown = showAll ? chats : own;
   const others = chats.length - own.length;
+  const renderRows = (list: readonly PaseoChat[]) => (
+    <SidebarMenu className='gap-0.5'>
+      {list.map((chat) => (
+        <SidebarMenuItem key={chat.key}>
+          <ChatRow
+            chat={chat}
+            active={onAgents && chat.key === activeKey}
+            onClick={() => onOpen(chat.key)}
+          />
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  );
 
   return (
     <>
       {!connected && <Note>{t('agents.chatsNotConnected')}</Note>}
       {connected && chats.length === 0 && <Note>{t('agents.chatsEmpty')}</Note>}
-      {chats.length > 0 && shown.length === 0 && <Note>{t('agents.chatsNoneInProject')}</Note>}
-      <SidebarMenu className='gap-0.5'>
-        {shown.map((chat) => (
-          <SidebarMenuItem key={chat.key}>
-            <ChatRow
-              chat={chat}
-              active={onAgents && chat.key === activeKey}
-              onClick={() => onOpen(chat.key)}
-            />
-          </SidebarMenuItem>
-        ))}
-      </SidebarMenu>
+      {project && chats.length > 0 && own.length === 0 && !showAll && (
+        <Note>{t('agents.chatsNoneInProject')}</Note>
+      )}
+      {project && !showAll ? (
+        renderRows(own)
+      ) : (
+        <div className='space-y-3'>
+          {groupByProject(chats, project ? own : []).map((group) => (
+            <section key={group.key} aria-label={group.name}>
+              <p className='text-muted-foreground px-2 pb-1 text-[11px] font-medium'>
+                {group.name}
+              </p>
+              {renderRows(group.chats)}
+            </section>
+          ))}
+        </div>
+      )}
       {project && others > 0 && (
         <Button
           variant='ghost'
@@ -91,6 +108,20 @@ export function ChatList({
       )}
     </>
   );
+}
+
+/** Chats split by their Paseo project, the selected project's own chats first. */
+function groupByProject(chats: readonly PaseoChat[], own: readonly PaseoChat[]) {
+  const ownKeys = new Set(own.map((chat) => chat.key));
+  const groups = new Map<string, PaseoChat[]>();
+  for (const chat of chats) {
+    const name = chat.project.trim() || '·';
+    const key = ownKeys.has(chat.key) ? `0${name}` : `1${name}`;
+    groups.set(key, [...(groups.get(key) ?? []), chat]);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a[0] === b[0] ? 0 : a < b ? -1 : 1))
+    .map(([key, list]) => ({ key, name: key.slice(1), chats: list }));
 }
 
 function Note({ children }: { children: React.ReactNode }) {

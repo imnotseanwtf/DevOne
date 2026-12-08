@@ -448,8 +448,9 @@ export const fil: MessageShape<typeof en> = {
       conflict: 'Naka-link na sa ibang account ang Clerk o DevOne account na ito.'
     },
     desktop: {
-      open: 'Buksan ang DevOne Desktop',
-      description: 'Mag-sign in sa Desktop bilang @{username} sa {server}.'
+      open: 'Buksan ang Desktop',
+      title: 'Buksan ang DevOne Desktop?',
+      hint: 'Magsa-sign in ang Desktop sa account na ito.'
     }
   },
   account: {

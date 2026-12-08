@@ -23,6 +23,8 @@ const {
   utilityProcess,
   webFrameMain
 } = require('electron');
+const { spawnSync } = require('node:child_process');
+const QRCode = require('qrcode');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -461,18 +463,75 @@ async function showRemoteAccess() {
     log(`[agents] ${error}`);
   }
   if (!link) return show({ detail: `Could not make a pairing link. Details are in ${logPath()}` });
-  for (;;) {
-    const { response } = await show({
-      detail: `In DevOne on the web, open Agents → Add a device, and paste the pairing link and the password.\n\nRelay: ${agents.relay}\n\nAnyone with both can control this computer. DevOne must stay open.`,
-      buttons: ['Copy pairing link', 'Copy password', 'Close'],
-      defaultId: 0,
-      cancelId: 2,
-      noLink: true
-    });
-    if (response === 0) clipboard.writeText(link);
-    else if (response === 1) clipboard.writeText(agents.password);
-    else return;
+  remoteAccess = { link, password: agents.password, relay: agents.relay };
+  openRemoteWindow();
+}
+
+// The Remote access window: the pairing link as a QR code for Paseo's phone app, and buttons
+// that copy the link and password. Its page talks through remote-preload.js.
+let remoteAccess = null;
+let remoteWindow = null;
+
+function openRemoteWindow() {
+  if (remoteWindow && !remoteWindow.isDestroyed()) {
+    remoteWindow.focus();
+    return;
   }
+  remoteWindow = new BrowserWindow({
+    width: 440,
+    height: 780,
+    resizable: false,
+    title: 'Remote access',
+    autoHideMenuBar: true,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0b' : '#f4f4f5',
+    icon: path.join(__dirname, 'icon.png'),
+    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, 'remote-preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false
+    }
+  });
+  remoteWindow.removeMenu();
+  remoteWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  remoteWindow.webContents.on('will-navigate', (event) => event.preventDefault());
+  remoteWindow.once('closed', () => {
+    remoteWindow = null;
+  });
+  void remoteWindow.loadFile(ui('remote')).catch(() => {});
+}
+
+ipcMain.handle('remote:get', async (event) => {
+  if (!fromPage(event, remoteWindow, 'remote') || !remoteAccess) return null;
+  // Whole pixels per module, about 300px across, so the code stays sharp and scannable.
+  const modules = QRCode.create(remoteAccess.link).modules.size + 2;
+  const scale = Math.max(2, Math.floor(300 / modules));
+  const qr = await QRCode.toDataURL(remoteAccess.link, { margin: 1, scale });
+  return { qr, relay: remoteAccess.relay, password: remoteAccess.password };
+});
+
+ipcMain.handle('remote:copy', (event, what) => {
+  if (!fromPage(event, remoteWindow, 'remote') || !remoteAccess) return false;
+  if (what === 'link') return copyText(remoteAccess.link);
+  if (what === 'password') return copyText(remoteAccess.password);
+  return false;
+});
+
+// On Wayland, Electron's clipboard only takes text while one of its windows has focus, and a
+// closing dialog leaves none focused; wl-copy has no such limit.
+function copyText(text) {
+  if (process.platform === 'linux' && process.env.WAYLAND_DISPLAY) {
+    const result = spawnSync('wl-copy', {
+      input: text,
+      timeout: 3000,
+      // wl-copy leaves a child serving the clipboard; don't wait on its output.
+      stdio: ['pipe', 'ignore', 'ignore']
+    });
+    if (!result.error && result.status === 0) return true;
+  }
+  clipboard.writeText(text);
+  return clipboard.readText() === text;
 }
 
 function openLocal(win, origin) {

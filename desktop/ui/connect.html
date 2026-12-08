@@ -15,12 +15,8 @@
         padding: 24px;
       }
       main {
-        width: min(100%, 460px);
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 16px;
-        padding: 32px;
+        width: min(100%, 400px);
+        padding: 28px;
         background: var(--raised);
         border: 1px solid var(--line);
         border-radius: var(--r-box);
@@ -30,27 +26,86 @@
         margin: 0;
       }
       h1 {
-        font-size: 26px;
-        letter-spacing: -0.035em;
+        margin-top: 20px;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .lead {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .server {
+        margin-top: 20px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-ctl);
+        background: var(--surface);
+      }
+      .server span {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
       }
       #server {
-        color: var(--muted);
+        font-family: 'Geist Mono', monospace;
+        font-size: 13px;
         overflow-wrap: anywhere;
         user-select: text;
       }
+      .server > div {
+        flex: 1;
+        min-width: 0;
+      }
       #status {
+        margin-top: 16px;
         color: var(--muted);
+        font-size: 13px;
+      }
+      #status:empty {
+        display: none;
       }
       #status[data-error] {
         color: var(--bad);
       }
+      .wait {
+        margin-top: 16px;
+        height: 2px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: var(--line);
+      }
+      .wait::after {
+        content: '';
+        display: block;
+        width: 35%;
+        height: 100%;
+        background: var(--accent);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .wait::after {
+          animation: slide 1.4s var(--ease) infinite;
+        }
+      }
+      @keyframes slide {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(300%);
+        }
+      }
       .actions {
-        display: flex;
+        margin-top: 20px;
+        display: grid;
         gap: 8px;
-        flex-wrap: wrap;
       }
       button {
-        padding: 8px 14px;
+        padding: 9px 14px;
         border-radius: var(--r-ctl);
         border: 1px solid var(--line-strong);
         background: transparent;
@@ -61,6 +116,9 @@
       }
       button:hover {
         background: var(--accent-soft);
+      }
+      button:active {
+        transform: scale(0.98);
       }
       button:focus-visible {
         outline: 2px solid var(--accent);
@@ -75,19 +133,36 @@
         background: var(--accent);
         filter: brightness(1.08);
       }
+      .link {
+        padding: 4px 8px;
+        border: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .link:hover {
+        color: var(--text);
+        background: transparent;
+      }
     </style>
   </head>
   <body>
     <main>
-      <img src="../icon.png" alt="" width="44" height="44" />
-      <h1>Connect to DevOne</h1>
-      <p id="server"></p>
+      <img src="../icon.png" alt="" width="40" height="40" />
+      <h1>Sign in to DevOne</h1>
+      <p class="lead">Your browser opens to sign in. Desktop continues when you approve it.</p>
+      <div class="server">
+        <div>
+          <span>Server</span>
+          <p id="server"></p>
+        </div>
+        <button id="settings" class="link" hidden>Change</button>
+      </div>
+      <div class="wait" id="wait" hidden></div>
       <p id="status" role="status" aria-live="polite"></p>
       <div class="actions">
         <button id="signIn" class="primary" hidden>Sign in with browser</button>
-        <button id="cancel" hidden>Cancel</button>
         <button id="retry" class="primary" hidden>Retry</button>
-        <button id="settings" hidden>Change server</button>
+        <button id="cancel" hidden>Cancel</button>
       </div>
     </main>
     <script>
@@ -99,13 +174,14 @@
         element('status').textContent =
           state.error ||
           (state.waiting
-            ? 'Finish signing in and approve Desktop in your browser.'
+            ? 'Waiting for your browser.'
             : state.checking
               ? 'Checking the server…'
               : '');
         element('status').toggleAttribute('data-error', Boolean(state.error));
         element('signIn').hidden = !state.ready || state.checking || state.waiting;
         element('cancel').hidden = !state.waiting;
+        element('wait').hidden = !(state.waiting || state.checking);
         element('retry').hidden = !state.error || state.checking || state.waiting;
         element('settings').hidden = !state.canChange;
       }

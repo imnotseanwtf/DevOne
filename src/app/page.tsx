@@ -1,5 +1,4 @@
 import { startPath } from '@/features/account/preferences';
-import { getPrisma } from '@/lib/db/prisma';
 import { getPreferences } from '@/features/account/service';
 import { listProjectsForUser } from '@/features/projects/service';
 import { getCurrentUser } from '@/lib/auth/session';
@@ -21,13 +20,6 @@ export default async function Page() {
     // Loaded only when shown, so self-hosted installs never load the landing page.
     const { LandingPage } = await import('@/features/landing/components/landing-page');
     return <LandingPage />;
-  }
-  if (user.clerkUserId && !isDemoMode()) {
-    const connected = await getPrisma().gitConnection.findFirst({
-      where: { userId: user.id, encryptedToken: { not: null } },
-      select: { id: true }
-    });
-    if (!connected) redirect('/account?tab=connections&setup=token');
   }
   const [preferences, projects] = await Promise.all([
     getPreferences(user.id),

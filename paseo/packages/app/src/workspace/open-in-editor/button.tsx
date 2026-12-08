@@ -38,7 +38,7 @@ interface WorkspaceOpenInEditorButtonProps {
   hideLabels?: boolean;
 }
 
-interface OpenTarget {
+export interface OpenTarget {
   id: string;
   label: string;
   icon: ReactElement;
@@ -63,7 +63,7 @@ interface OpenTargetMenuItemProps {
   onSelect: (target: OpenTarget) => void;
 }
 
-function OpenTargetMenuItem({ target, isPreferred, onSelect }: OpenTargetMenuItemProps) {
+export function OpenTargetMenuItem({ target, isPreferred, onSelect }: OpenTargetMenuItemProps) {
   const handleSelect = useCallback(() => onSelect(target), [onSelect, target]);
   const trailing = useMemo(
     () => (isPreferred ? <ThemedCheckIcon size={16} uniProps={mutedColorMapping} /> : undefined),
@@ -81,13 +81,13 @@ function OpenTargetMenuItem({ target, isPreferred, onSelect }: OpenTargetMenuIte
   );
 }
 
-export function WorkspaceOpenInEditorButton({
+/** The places this workspace can open (editors, file manager, forge), shared by the header button and DevOne's workspace panel. */
+export function useWorkspaceOpenTargets({
   serverId,
   cwd,
   projectId,
   activeFile,
-  hideLabels,
-}: WorkspaceOpenInEditorButtonProps) {
+}: Omit<WorkspaceOpenInEditorButtonProps, "hideLabels">) {
   const { t } = useTranslation();
   const toast = useToast();
   const isConnected = useHostRuntimeIsConnected(serverId);
@@ -195,13 +195,44 @@ export function WorkspaceOpenInEditorButton({
     [updatePreferredEditor, toast, t],
   );
 
+  return {
+    targets,
+    primaryOption,
+    effectivePreferredEditorId,
+    activeFileName,
+    canResolveWorkspace,
+    isPending: openMutation.isPending,
+    handleOpenTarget,
+    handleSelectTarget,
+  };
+}
+
+export function WorkspaceOpenInEditorButton({
+  serverId,
+  cwd,
+  projectId,
+  activeFile,
+  hideLabels,
+}: WorkspaceOpenInEditorButtonProps) {
+  const { t } = useTranslation();
+  const {
+    targets,
+    primaryOption,
+    effectivePreferredEditorId,
+    activeFileName,
+    canResolveWorkspace,
+    isPending,
+    handleOpenTarget,
+    handleSelectTarget,
+  } = useWorkspaceOpenTargets({ serverId, cwd, projectId, activeFile });
+
   const primaryPressableStyle = useCallback(
     ({ pressed, hovered = false }: PressableStateCallbackType & { hovered?: boolean }) => [
       hideLabels ? styles.splitButtonPrimaryIconOnly : styles.splitButtonPrimary,
       (Boolean(hovered) || pressed) && styles.splitButtonPrimaryHovered,
-      openMutation.isPending && styles.splitButtonPrimaryDisabled,
+      isPending && styles.splitButtonPrimaryDisabled,
     ],
-    [hideLabels, openMutation.isPending],
+    [hideLabels, isPending],
   );
 
   const caretTriggerStyle = useCallback(
@@ -229,7 +260,7 @@ export function WorkspaceOpenInEditorButton({
           testID="workspace-open-in-editor-primary"
           style={primaryPressableStyle}
           onPress={handlePrimaryPress}
-          disabled={openMutation.isPending}
+          disabled={isPending}
           accessibilityRole="button"
           accessibilityLabel={
             activeFileName
@@ -242,7 +273,7 @@ export function WorkspaceOpenInEditorButton({
                 })
           }
         >
-          {openMutation.isPending ? (
+          {isPending ? (
             <ThemedLoadingSpinner
               size="small"
               uniProps={foregroundColorMapping}
