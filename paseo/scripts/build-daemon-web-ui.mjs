@@ -21,7 +21,8 @@ function run(command, args, options) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       stdio: "inherit",
-      shell: false,
+      // On Windows npm is npm.cmd, which only starts through a shell.
+      shell: process.platform === "win32",
       ...options,
     });
     child.on("error", reject);

@@ -33,6 +33,8 @@ Add a line here for every change, as the license asks.
   changes, previous agents), in place of the separate scripts, open-in-editor and git buttons
   (`screens/workspace/workspace-screen.tsx`). `workspace/open-in-editor/button.tsx` moved its
   target logic into an exported `useWorkspaceOpenTargets` hook so the menu can share it.
+- `scripts/build-daemon-web-ui.mjs`: runs `npm` through a shell on Windows, where it is `npm.cmd`
+  and a direct spawn fails with `spawn npm ENOENT`.
 
 ## Taking a new Paseo release
 
