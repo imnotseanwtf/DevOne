@@ -4,15 +4,29 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-09
+
 ### Added
 
+- **Agents built in**: DevOne Desktop runs Paseo agents inside the app. DevOne on the web controls only computers added through your own relay. Chats appear in DevOne's sidebar and follow the selected project's repository.
+- **Chat-first layout**: one shell with a sidebar of chats, the selected project's pages and a persistent agent frame. A workspace menu in the chat header starts a new chat in the selected project's repository, and **Show all** groups chats by project.
+- **Settings in one window**: general, account, project, agents, router and admin.
+- **Desktop remote access** opens its own window with a QR code, password and copy buttons that work on Wayland.
+- Desktop has its own title bar and a theme and font setting.
 - Desktop remembers a DevOne server URL and signs in through the system browser. Web and Desktop open the same workspace.
 - Self-hosted installations can enable Clerk and link existing DevOne accounts from **My account**.
 - **Connected accounts** can clear a Git token and retain its linked repositories and issue links. Pasting a replacement restores Git access.
 
+### Changed
+
+- **Clerk is the only sign-in.** The personal access token form is gone. Desktop's connect window and the browser approval page are redesigned. See [docs/deployment.md](docs/deployment.md).
+- **Create project** asks only for a name. Link repositories afterwards.
+
 ### Fixed
 
 - Legacy GitLab sign-in requires a connection on the original user's GitLab host.
+- Concurrent Clerk sign-ins retry on a database write conflict instead of failing.
+- The theme script warning under React 19.
 
 ## [1.2.0] - 2026-11-18
 
