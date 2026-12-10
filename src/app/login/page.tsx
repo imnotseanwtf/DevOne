@@ -88,8 +88,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           ) : (
             <Alert variant='destructive'>
               <AlertDescription>
-                Sign-in is not set up. Set DEVONE_CLERK_ISSUER, DEVONE_CLERK_CLIENT_ID,
-                DEVONE_CLERK_CLIENT_SECRET and DEVONE_APP_URL, then restart.
+                Sign-in is not set up. Set DEVONE_CLERK_ISSUER, DEVONE_CLERK_CLIENT_ID and
+                DEVONE_APP_URL (and DEVONE_CLERK_CLIENT_SECRET unless the client is public), then
+                restart.
               </AlertDescription>
             </Alert>
           )}

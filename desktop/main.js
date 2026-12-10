@@ -36,6 +36,10 @@ const { migrate, startDatabase, testConnection } = require('./database');
 const { relayEndpoint, seedScript, startPaseo } = require('./paseo');
 
 const DEFAULT_PORT = 31337;
+// DevOne's shared sign-in for the built-in server: a public (PKCE) OAuth application in Clerk with
+// the redirect URI http://127.0.0.1:31337/api/auth/clerk/callback. The client ID is not a secret.
+const CLERK_ISSUER = 'https://clerk.dev-one.site';
+const CLERK_CLIENT_ID = '';
 const SESSION_COOKIE = 'devone_session';
 // Tells the DevOne page where the built-in Paseo is (src/app/agents/page.tsx).
 const AGENTS_COOKIE = 'devone_agents_local';
@@ -242,6 +246,11 @@ async function startLocalServer(config) {
     cwd: serverDir,
     stdio: 'pipe',
     env: {
+      // DevOne's own sign-in. A public client, so the app carries no secret. Set these in
+      // config.json "env" to use another Clerk instance instead.
+      ...(CLERK_CLIENT_ID
+        ? { DEVONE_CLERK_ISSUER: CLERK_ISSUER, DEVONE_CLERK_CLIENT_ID: CLERK_CLIENT_ID }
+        : {}),
       ...process.env,
       ...config.env,
       NODE_ENV: 'production',

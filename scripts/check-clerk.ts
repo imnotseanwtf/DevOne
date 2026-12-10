@@ -17,7 +17,10 @@ const env = {
 };
 const config = getClerkConfig(env)!;
 assert.equal(config.issuer, 'https://clerk.example.test');
-for (const key of Object.keys(env)) assert.equal(getClerkConfig({ ...env, [key]: '' }), null);
+for (const key of Object.keys(env).filter((key) => key !== 'DEVONE_CLERK_CLIENT_SECRET')) {
+  assert.equal(getClerkConfig({ ...env, [key]: '' }), null);
+}
+assert.equal(getClerkConfig({ ...env, DEVONE_CLERK_CLIENT_SECRET: '' })?.clientSecret, undefined);
 assert.equal(getClerkConfig({ ...env, DEVONE_DEMO_MODE: '1' }), null);
 assert.equal(getClerkConfig({ ...env, DEVONE_CLERK_ISSUER: 'https://clerk.example.test/oauth' }), null);
 assert.equal(getClerkConfig({ ...env, DEVONE_CLERK_ISSUER: 'https://clerk.example.test/oauth/..' }), null);
@@ -62,6 +65,18 @@ const identity = await exchangeClerkCode(config, input, async (url, init) => {
 });
 assert.equal(calls, 2);
 assert.deepEqual(identity, { issuer: config.issuer, sub: profile.sub, username: profile.preferred_username, name: profile.name, avatarUrl: null });
+const publicConfig = getClerkConfig({ ...env, DEVONE_CLERK_CLIENT_SECRET: '' })!;
+await exchangeClerkCode(publicConfig, input, async (url, init) => {
+  if (url === publicConfig.issuer + '/oauth/token') {
+    const headers = new Headers(init?.headers);
+    const body = new URLSearchParams(String(init?.body));
+    assert.equal(headers.get('authorization'), null);
+    assert.equal(body.get('client_id'), 'id :+');
+    assert.equal(body.get('code_verifier'), state.verifier);
+    return Response.json({ access_token: 'fake-access' });
+  }
+  return Response.json(profile);
+});
 await assert.rejects(() => exchangeClerkCode(config, input, async () => new Response(null, { status: 401 })));
 await assert.rejects(() => exchangeClerkCode(config, input, async (url) =>
   String(url).endsWith('/token') ? Response.json({ access_token: 'fake-access' }) : Response.json({ name: 'missing sub' })

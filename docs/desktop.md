@@ -26,9 +26,12 @@ on your server, see the [deployment guide](deployment.md#sign-in-with-clerk-opti
 
 The local app starts its own [PostgreSQL](https://github.com/leinelissen/embedded-postgres) on
 loopback and loads the bundled DevOne server at `http://127.0.0.1:31337`. DevOne applies database
-migrations at startup. The first person to sign in with a GitHub or GitLab personal access token
-becomes the administrator. Git and pipelines use that provider, and the workspace stays on this
-computer.
+migrations at startup. Sign-in goes through DevOne's Clerk (`https://clerk.dev-one.site`) with a
+public OAuth client, so the app carries no secret and nothing needs setting up. The first person to
+sign in becomes the administrator, and the workspace and its data stay on this computer or in the
+database you connected. Signing in needs an internet connection. Port 31337 is part of the client's
+redirect URI (`http://127.0.0.1:31337/api/auth/clerk/callback`), so changing `port` breaks sign-in
+until you set your own Clerk values under `env`.
 
 ## Develop
 

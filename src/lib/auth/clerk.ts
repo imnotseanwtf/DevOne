@@ -6,7 +6,8 @@ import { decryptSecret, encryptSecret, getEncryptionKey } from '@/lib/encryption
 interface ClerkConfig {
   issuer: string;
   clientId: string;
-  clientSecret: string;
+  /** Unset for a public (PKCE-only) client, such as the one the desktop app ships with. */
+  clientSecret?: string;
 }
 
 export interface ClerkIdentity {
@@ -60,8 +61,8 @@ export function getClerkConfig(
   const issuer = origin(env.DEVONE_CLERK_ISSUER?.trim() ?? '', env.NODE_ENV !== 'production');
   const appUrl = origin(env.DEVONE_APP_URL?.trim() ?? '', true);
   const clientId = env.DEVONE_CLERK_CLIENT_ID?.trim();
-  const clientSecret = env.DEVONE_CLERK_CLIENT_SECRET?.trim();
-  return issuer && appUrl && clientId && clientSecret ? { issuer, clientId, clientSecret } : null;
+  const clientSecret = env.DEVONE_CLERK_CLIENT_SECRET?.trim() || undefined;
+  return issuer && appUrl && clientId ? { issuer, clientId, clientSecret } : null;
 }
 
 export function createClerkState(
@@ -179,20 +180,28 @@ export async function exchangeClerkCode(
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000)
   } as const;
-  const basic = Buffer.from(
-    `${formEncode(config.clientId)}:${formEncode(config.clientSecret)}`
-  ).toString('base64');
+  // A confidential client signs in with its secret. A public client has none and relies on PKCE.
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const clientFields: Record<string, string> = {};
+  if (config.clientSecret) {
+    headers.Authorization = `Basic ${Buffer.from(
+      `${formEncode(config.clientId)}:${formEncode(config.clientSecret)}`
+    ).toString('base64')}`;
+  } else {
+    clientFields.client_id = config.clientId;
+  }
   const token = tokenSchema.parse(
     await boundedJson(
       await fetcher(`${config.issuer}/oauth/token`, {
         ...options,
         method: 'POST',
-        headers: { Authorization: `Basic ${basic}`, Accept: 'application/json' },
+        headers,
         body: new URLSearchParams({
           grant_type: 'authorization_code',
           code,
           code_verifier: verifier,
-          redirect_uri: redirectUri
+          redirect_uri: redirectUri,
+          ...clientFields
         })
       })
     )

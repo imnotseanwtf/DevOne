@@ -107,6 +107,10 @@ If either change occurred, restore the backup before rolling back to an older re
    DEVONE_CLERK_CLIENT_SECRET=
    ```
 
+   `DEVONE_CLERK_CLIENT_SECRET` can stay empty for a public OAuth client (turn on **Public** in the
+   Clerk application). DevOne then signs in with PKCE alone, which is how Desktop's built-in server
+   works.
+
    The issuer is the Clerk instance's **Frontend API URL** origin. Use the canonical HTTPS web
    address for `DEVONE_APP_URL`. The included Compose stack passes these settings to the web
    container. [Clerk OAuth setup](https://clerk.com/docs/guides/configure/auth-strategies/oauth/single-sign-on)
