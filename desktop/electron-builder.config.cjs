@@ -17,6 +17,7 @@ module.exports = {
     'paseo.js',
     'theme-plugin/**',
     'server-url.js',
+    'updater.js',
     'sign-in.js',
     'settings-preload.js',
     'remote-preload.js',
@@ -31,7 +32,11 @@ module.exports = {
   // Copies the Next.js standalone server (built by prepare-server.mjs) into the
   // app's resources. extraResources can't do it: electron-builder strips node_modules.
   afterPack: './after-pack.cjs',
-  mac: { category: 'public.app-category.developer-tools', target: 'dmg' },
+  // In-app updates (updater.js) read latest*.yml from the GitHub Release. The build itself never
+  // publishes; .github/workflows/desktop.yml uploads the installers and those files.
+  publish: { provider: 'github', owner: 'imnotseanwtf', repo: 'devone' },
+  // The zip is what the Mac updater installs; the dmg is for first installs.
+  mac: { category: 'public.app-category.developer-tools', target: ['dmg', 'zip'] },
   win: { target: 'nsis' },
   linux: {
     // Same logo at the standard sizes, so desktops don't have to scale the 1024px one.

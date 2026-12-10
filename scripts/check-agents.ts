@@ -161,8 +161,12 @@ import {
   parseFrameMessage,
   parsePaseoStateMessage,
   paseoStateMessage,
+  MAX_USAGE,
+  PASEO_OPEN_USAGE,
+  parseUsage,
   type PaseoChat,
-  type PaseoStateMessage
+  type PaseoStateMessage,
+  type PaseoUsage
 } from '../src/features/agents/bridge';
 
 // Messages DevOne sends.
@@ -197,7 +201,8 @@ const goodState: PaseoStateMessage = {
   type: 'state',
   connected: true,
   activeKey: chat.key,
-  chats: [chat]
+  chats: [chat],
+  usage: null
 };
 
 const frameWindow = { name: 'paseo-frame' };
@@ -348,6 +353,131 @@ assert.deepEqual(
 assert.deepEqual(chatsInRepositories([chat, inShop], []), []);
 assert.equal(isPaseoChat({ ...chat, repo: 7 }), false);
 
+// Usage: each agent login's limits ride along with the chats.
+const usage: PaseoUsage = {
+  id: 'claude:work',
+  source: 'Claude',
+  account: 'dev@example.com',
+  plan: 'Max 20x',
+  status: 'ok',
+  windows: [
+    { label: 'Session', usedPct: 32, resetsAt: '2026-12-10T18:00:00.000Z' },
+    { label: 'Weekly', usedPct: null, resetsAt: null }
+  ],
+  updatedAt: '2026-12-10T13:00:00.000Z'
+};
+assert.deepEqual(openMessage(PASEO_OPEN_USAGE), { source: 'devone', type: 'open', target: 'usage' });
+assert.deepEqual(parsePaseoStateMessage({ ...goodState, usage: [usage] })?.usage, [usage]);
+// An older Paseo sends no usage.
+assert.equal(parsePaseoStateMessage({ ...goodState, usage: undefined })?.usage, null);
+// A bad usage list is dropped, never the chats.
+for (const bad of [
+  [{ ...usage, status: 'fine' }],
+  [{ ...usage, id: '' }],
+  [{ ...usage, account: 7 }],
+  [{ ...usage, windows: [{ label: 'Session', usedPct: 140, resetsAt: null }] }],
+  [{ ...usage, windows: [{ label: 'Session', usedPct: 10, resetsAt: 'soon' }] }],
+  'usage'
+]) {
+  const parsed = parsePaseoStateMessage({ ...goodState, usage: bad });
+  assert.equal(parsed?.usage, null, `bad usage accepted: ${JSON.stringify(bad)}`);
+  assert.equal(parsed?.chats.length, 1);
+}
+assert.equal(parseUsage(Array(MAX_USAGE + 5).fill(usage))?.length, MAX_USAGE);
+assert.equal(parseUsage([{ ...usage, message: 'x'.repeat(2000) }])?.[0]?.message?.length, 500);
+
+// The side panel: DevOne pages in tabs beside the chat.
+{
+  const {
+    EMPTY_PANEL,
+    MAX_PANEL_TABS,
+    MIN_CHAT_WIDTH,
+    MIN_PANEL_WIDTH,
+    PANEL_DETECT_SCRIPT,
+    activatePanelTab,
+    activePanelHref,
+    clampPanelWidth,
+    closePanelTab,
+    isPanelHref,
+    openPanelTab,
+    parseStoredPanel,
+    tabTitle,
+    updatePanelTab
+  } = await import('../src/features/agents/side-panel');
+  let id = 0;
+  const newId = () => `t${id++}`;
+
+  // Only paths on this DevOne.
+  for (const bad of ['https://evil.example.com', '//evil.example.com', '/\\evil', 'javascript:alert(1)', '', 7]) {
+    assert.equal(isPanelHref(bad), false, String(bad));
+  }
+  assert.ok(isPanelHref('/projects/p1/issues?view=board'));
+  assert.equal(openPanelTab(EMPTY_PANEL, '//evil.example.com', newId), EMPTY_PANEL);
+
+  // Opening shows the page, reusing its tab even with another query.
+  let panel = openPanelTab(EMPTY_PANEL, '/projects/p1/issues', newId);
+  panel = openPanelTab(panel, '/projects/p1/database', newId);
+  assert.equal(panel.tabs.length, 2);
+  assert.equal(activePanelHref(panel), '/projects/p1/database');
+  panel = openPanelTab(panel, '/projects/p1/issues?view=list', newId);
+  assert.equal(panel.tabs.length, 2);
+  assert.equal(activePanelHref(panel), '/projects/p1/issues');
+
+  // Too many tabs drops the oldest.
+  let many = EMPTY_PANEL;
+  for (let i = 0; i < MAX_PANEL_TABS + 3; i++) many = openPanelTab(many, `/page/${i}`, newId);
+  assert.equal(many.tabs.length, MAX_PANEL_TABS);
+  assert.equal(many.tabs[0]?.href, '/page/3');
+
+  // Closing the active tab activates its neighbour; the last one closes the panel.
+  const [first, second] = panel.tabs;
+  panel = activatePanelTab(panel, first!.id);
+  panel = closePanelTab(panel, first!.id);
+  assert.equal(panel.activeId, second!.id);
+  panel = closePanelTab(panel, second!.id);
+  assert.equal(panel.open, false);
+  assert.equal(activePanelHref(panel), null);
+
+  // Navigation inside a tab is remembered; leaving DevOne isn't.
+  let moved = openPanelTab(EMPTY_PANEL, '/projects/p1/issues', newId);
+  const tabId = moved.tabs[0]!.id;
+  moved = updatePanelTab(moved, tabId, { href: '/projects/p1/issues/ISS-4', title: 'ISS-4' });
+  assert.deepEqual(moved.tabs[0], { id: tabId, href: '/projects/p1/issues/ISS-4', title: 'ISS-4' });
+  assert.equal(updatePanelTab(moved, tabId, { href: 'https://evil.example.com' }).tabs[0]?.href, '/projects/p1/issues/ISS-4');
+  assert.equal(updatePanelTab(moved, tabId, { title: 'ISS-4' }), moved);
+
+  // The chat always keeps room.
+  assert.equal(clampPanelWidth(100, 1400), MIN_PANEL_WIDTH);
+  assert.equal(clampPanelWidth(5000, 1400), 1400 - MIN_CHAT_WIDTH);
+  assert.equal(clampPanelWidth(600, 1400), 600);
+
+  // Saved state is checked.
+  const saved = JSON.stringify({ ...moved, width: 640 });
+  assert.deepEqual(parseStoredPanel(saved), { ...moved, width: 640 });
+  for (const bad of [null, '', '{', '[]', '{"tabs":[{"id":"a","href":"//evil"}],"open":true}']) {
+    const parsed = parseStoredPanel(bad);
+    assert.equal(parsed.open, false, String(bad));
+    assert.equal(parsed.tabs.length, 0, String(bad));
+  }
+
+  assert.equal(tabTitle('Board | DevOne'), 'Board');
+  assert.equal(tabTitle('DevOne · Database'), 'Database');
+  assert.equal(tabTitle('Settings'), 'Settings');
+
+  // The inline script marks only a page inside a panel frame.
+  const mark = (inFrame: boolean, name: string) => {
+    const attributes = new Map<string, string>();
+    const self = {};
+    const window = { self, top: inFrame ? {} : self, name };
+    const document = { documentElement: { setAttribute: (k: string, v: string) => attributes.set(k, v) } };
+    new Function('window', 'document', PANEL_DETECT_SCRIPT)(window, document);
+    return attributes.has('data-panel');
+  };
+  assert.equal(mark(true, 'devone-panel'), true);
+  assert.equal(mark(false, 'devone-panel'), false);
+  assert.equal(mark(true, 'other'), false);
+}
+
 process.stdout.write(
-  'Agents checks passed: address parsing, probing, pairing links and bridge messages\n'
+  'Agents checks passed: address parsing, probing, pairing links, bridge messages, usage and the side panel\n'
 );

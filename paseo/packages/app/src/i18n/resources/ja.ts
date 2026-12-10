@@ -2797,6 +2797,10 @@ export const ja: TranslationResources = {
       },
     },
     appearance: {
+      followsParent: {
+        title: "テーマとフォントは DevOne に従います",
+        hint: "DevOne の設定で変更してください。下のフォントサイズは引き続きここで適用されます。",
+      },
       theme: {
         title: "テーマ",
         accessibilityLabel: "テーマ: {{value}}",

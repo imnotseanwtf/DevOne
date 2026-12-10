@@ -69,7 +69,26 @@ export const fil: MessageShape<typeof en> = {
     settings: 'Mga setting ng agent',
     history: 'Kasaysayan ng chat',
     frameTitle: 'Paseo agents',
-    checking: 'Hinahanap ang Paseo'
+    checking: 'Hinahanap ang Paseo',
+    usage: {
+      title: 'Paggamit',
+      details: 'Mga detalye ng paggamit ng {source}',
+      signedOut: 'Naka-sign out. Mag-sign in ulit sa agent.',
+      failed: 'Hindi ma-refresh ang paggamit',
+      noAccount: 'Naka-sign in',
+      noPercent: 'n/a',
+      resets: 'Magre-reset {when}'
+    },
+    panel: {
+      label: 'Mga page sa tabi ng chat',
+      openBeside: 'Buksan ang {title} sa tabi ng chat',
+      add: 'Magbukas ng page',
+      openFull: 'Buksan nang buong page',
+      hide: 'Itago ang panel',
+      closeTab: 'Isara ang {title}',
+      resize: 'Baguhin ang laki ng panel',
+      loading: 'Naglo-load…'
+    }
   },
   nav: {
     agents: 'Agents',
@@ -89,6 +108,14 @@ export const fil: MessageShape<typeof en> = {
     terminal: 'Terminal',
     erd: 'ERD',
     overview: 'Pangkalahatang-tanaw'
+  },
+  desktopUpdate: {
+    ready: 'I-update',
+    readyTitle: 'I-restart ang DevOne para i-install ang {version}',
+    download: 'Kunin ang {version}',
+    downloadTitle: 'Buksan ang download page ng DevOne {version}',
+    downloading: 'Dina-download ang {version}… {percent}%',
+    installing: 'Nag-a-update…'
   },
   userMenu: {
     signedInAs: 'Naka-sign in bilang @{username}',

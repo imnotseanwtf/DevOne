@@ -1,15 +1,18 @@
 /**
  * DevOne ⇄ Paseo frame bridge. Pure functions; no DOM, no React.
  *
- * DevOne (parent) → frame: `{ source: 'devone', type: 'hello' }` and
- * `{ source: 'devone', type: 'open', target }`, where `target` is a chat key from the
+ * DevOne (parent) → frame: `{ source: 'devone', type: 'hello' }`,
+ * `{ source: 'devone', type: 'appearance', appearance }` (DevOne's colours and fonts, which Paseo
+ * uses instead of its own; {@link PaseoAppearance}) and `{ source: 'devone', type: 'open', target }`, where `target` is a chat key from the
  * list or `'new'`, `'add-project'`, `'schedules'`, `'settings'`, `'history'`. `'new:<keys>'`
  * starts the chat in the workspace whose remote matches one of the space-separated
  * {@link repositoryKey}s, falling back to a plain new chat.
  *
- * Frame (Paseo) → DevOne: `{ source: 'paseo', type: 'state', connected, activeKey, chats }`,
+ * Frame (Paseo) → DevOne: `{ source: 'paseo', type: 'state', connected, activeKey, chats, usage? }`,
  * each chat `{ key, title, project, branch, provider, status, updatedAt }`, sent on hello
- * and on change, capped at {@link MAX_CHATS}.
+ * and on change, capped at {@link MAX_CHATS}. `usage` lists each agent login's limits
+ * ({@link PaseoUsage}); it is absent when Paseo doesn't report usage. `'usage'` as an `open`
+ * target shows Paseo's Usage dialog.
  */
 
 export const DEVONE_SOURCE = 'devone';
@@ -21,13 +24,15 @@ export const PASEO_OPEN_ADD_PROJECT = 'add-project';
 export const PASEO_OPEN_SCHEDULES = 'schedules';
 export const PASEO_OPEN_SETTINGS = 'settings';
 export const PASEO_OPEN_HISTORY = 'history';
+export const PASEO_OPEN_USAGE = 'usage';
 
 export const PASEO_OPEN_SPECIAL_TARGETS = [
   PASEO_OPEN_NEW,
   PASEO_OPEN_ADD_PROJECT,
   PASEO_OPEN_SCHEDULES,
   PASEO_OPEN_SETTINGS,
-  PASEO_OPEN_HISTORY
+  PASEO_OPEN_HISTORY,
+  PASEO_OPEN_USAGE
 ] as const;
 
 export const PASEO_CHAT_STATUSES = ['needs-input', 'working', 'done', 'idle'] as const;
@@ -46,6 +51,33 @@ export interface PaseoChat {
   updatedAt: string;
 }
 
+export interface PaseoUsageWindow {
+  /** "Session", "Weekly", … */
+  label: string;
+  /** 0-100, or null when the provider gives no percent. */
+  usedPct: number | null;
+  /** ISO 8601. */
+  resetsAt: string | null;
+}
+
+/** One agent login's limits: Claude for you@example.com on Max, with its Session and Weekly use. */
+export interface PaseoUsage {
+  id: string;
+  source: string;
+  account: string | null;
+  plan: string | null;
+  /** `signed-out`: the login expired or was rejected. `error`: the last read failed. */
+  status: 'ok' | 'signed-out' | 'error';
+  message?: string;
+  windows: PaseoUsageWindow[];
+  /** ISO 8601 of the last successful read. */
+  updatedAt: string | null;
+}
+
+export const MAX_USAGE = 12;
+export const MAX_USAGE_WINDOWS = 4;
+const USAGE_STATUSES = ['ok', 'signed-out', 'error'] as const;
+
 export type PaseoOpenTarget = string;
 
 export interface DevOneHelloMessage {
@@ -59,7 +91,47 @@ export interface DevOneOpenMessage {
   target: PaseoOpenTarget;
 }
 
-export type DevOneToPaseoMessage = DevOneHelloMessage | DevOneOpenMessage;
+/** DevOne's theme, in the colour names of a Paseo theme plugin, as hex. */
+export interface PaseoAppearanceColors {
+  background: string;
+  foreground: string;
+  raised: string;
+  control: string;
+  border: string;
+  accent: string;
+  mutedForeground: string;
+  ring: string;
+  sidebar: string;
+  sidebarSelected: string;
+}
+
+/** A font file DevOne serves; Paseo accepts only files from DevOne's own origin. */
+export interface PaseoFontFace {
+  family: string;
+  src: string;
+  weight: string;
+  style: string;
+  unicodeRange?: string;
+}
+
+export interface PaseoAppearance {
+  mode: 'light' | 'dark';
+  colors: PaseoAppearanceColors;
+  fonts: { ui: string; mono: string; faces: PaseoFontFace[] };
+}
+
+export interface DevOneAppearanceMessage {
+  source: typeof DEVONE_SOURCE;
+  type: 'appearance';
+  appearance: PaseoAppearance;
+}
+
+export type DevOneToPaseoMessage = DevOneHelloMessage | DevOneOpenMessage | DevOneAppearanceMessage;
+
+/** `{ source: 'devone', type: 'appearance', appearance }`. */
+export function appearanceMessage(appearance: PaseoAppearance): DevOneAppearanceMessage {
+  return { source: DEVONE_SOURCE, type: 'appearance', appearance };
+}
 
 export interface PaseoStateMessage {
   source: typeof PASEO_SOURCE;
@@ -67,6 +139,8 @@ export interface PaseoStateMessage {
   connected: boolean;
   activeKey: string | null;
   chats: PaseoChat[];
+  /** Null when Paseo doesn't report usage (usage off, an older Paseo, or a malformed list). */
+  usage: PaseoUsage[] | null;
 }
 
 /** Maximum number of chats in one `state` message. */
@@ -215,8 +289,65 @@ export function parsePaseoStateMessage(data: unknown): PaseoStateMessage | null 
     type: 'state',
     connected: message.connected,
     activeKey: activeKey ?? null,
-    chats
+    chats,
+    usage: parseUsage(message.usage)
   };
+}
+
+/** The `usage` list, or null when absent or malformed: a bad list never hides the chats. */
+export function parseUsage(value: unknown): PaseoUsage[] | null {
+  if (!Array.isArray(value)) return null;
+  const usage: PaseoUsage[] = [];
+  for (const raw of value.slice(0, MAX_USAGE)) {
+    if (!isPaseoUsage(raw)) return null;
+    usage.push({
+      id: raw.id,
+      source: raw.source,
+      account: raw.account,
+      plan: raw.plan,
+      status: raw.status,
+      ...(raw.message === undefined ? {} : { message: raw.message.slice(0, 500) }),
+      windows: raw.windows.slice(0, MAX_USAGE_WINDOWS).map((window) => ({
+        label: window.label,
+        usedPct: window.usedPct,
+        resetsAt: window.resetsAt
+      })),
+      updatedAt: raw.updatedAt
+    });
+  }
+  return usage;
+}
+
+function isPaseoUsage(value: unknown): value is PaseoUsage {
+  if (typeof value !== 'object' || value === null) return false;
+  const usage = value as Record<string, unknown>;
+  return (
+    isNonEmptyString(usage.id, 512) &&
+    isNonEmptyString(usage.source, 200) &&
+    isNullableString(usage.account, 320) &&
+    isNullableString(usage.plan, 200) &&
+    typeof usage.status === 'string' &&
+    (USAGE_STATUSES as readonly string[]).includes(usage.status) &&
+    (usage.message === undefined || isString(usage.message)) &&
+    Array.isArray(usage.windows) &&
+    usage.windows.every(isUsageWindow) &&
+    (usage.updatedAt === null || isIsoTimestamp(usage.updatedAt))
+  );
+}
+
+function isUsageWindow(value: unknown): value is PaseoUsageWindow {
+  if (typeof value !== 'object' || value === null) return false;
+  const window = value as Record<string, unknown>;
+  return (
+    isNonEmptyString(window.label, 200) &&
+    (window.usedPct === null ||
+      (typeof window.usedPct === 'number' && window.usedPct >= 0 && window.usedPct <= 100)) &&
+    (window.resetsAt === null || isIsoTimestamp(window.resetsAt))
+  );
+}
+
+function isNullableString(value: unknown, max: number): value is string | null {
+  return value === null || (typeof value === 'string' && value.length <= max);
 }
 
 /** Validate one chat entry. */
@@ -241,13 +372,15 @@ export function paseoStateMessage(input: {
   connected: boolean;
   activeKey: string | null;
   chats: readonly PaseoChat[];
+  usage?: readonly PaseoUsage[] | null;
 }): PaseoStateMessage {
   return {
     source: PASEO_SOURCE,
     type: 'state',
     connected: input.connected,
     activeKey: input.activeKey,
-    chats: input.chats.slice(0, MAX_CHATS)
+    chats: input.chats.slice(0, MAX_CHATS),
+    usage: input.usage ? input.usage.slice(0, MAX_USAGE) : null
   };
 }
 

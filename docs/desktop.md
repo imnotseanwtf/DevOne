@@ -110,7 +110,7 @@ which writes to `desktop/dist`:
 
 | OS      | Installer                                                        |
 | ------- | ---------------------------------------------------------------- |
-| macOS   | `.dmg`                                                           |
+| macOS   | `.dmg`, and a `.zip` for updates                                 |
 | Windows | `.exe` (NSIS)                                                    |
 | Linux   | `.deb` (Debian, Ubuntu) and `.rpm` (Fedora, RHEL, openSUSE); `rpmbuild` must be installed |
 
@@ -127,6 +127,28 @@ Windows (NSIS installer) and Linux (`.deb` and `.rpm`) installers on their own r
 publishes them as the GitHub Release `v<version>`. Pushes that keep the version unchanged build
 nothing; pull requests that touch `desktop/` build the Linux packages only. It can also be run by
 hand from the Actions tab.
+
+Each build also writes `latest.yml`, `latest-mac.yml` or `latest-linux.yml` and `.blockmap`
+files, which the workflow attaches to the release next to the installers. The installed app reads
+them to update itself.
+
+## Updates
+
+The installed app (`desktop/updater.js`, built on `electron-updater`) checks DevOne's GitHub
+Releases 10 seconds after it starts and every 4 hours, and downloads a newer version in the
+background. While it downloads, the sidebar shows its progress. When it is ready, an **Update**
+button appears at the bottom of the sidebar: it stops the server, agents and database cleanly,
+installs the new version and restarts DevOne. **Help → Check for Updates…** checks right away.
+
+| OS      | How it updates                                                                     |
+| ------- | ---------------------------------------------------------------------------------- |
+| Windows | Installs silently. A downloaded update is also installed when you quit DevOne.     |
+| Linux   | Installs the new `.deb` or `.rpm` with `dpkg` or `dnf`/`rpm`, asking for your password. |
+| macOS   | macOS only installs updates into a Developer ID–signed app. Unsigned builds show **Get &lt;version&gt;**, which opens the release page to download the `.dmg`. In-app updates turn on by themselves once releases are signed. |
+
+Updates log to `devone.log` with the `[updates]` prefix. The button shows in the DevOne page of
+any server version that has it; **Help → Check for Updates…** works whichever server you use.
+`bun desktop:dev` doesn't check for updates.
 
 ## Connect to your own database
 

@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import { useSelectedLayoutSegment, useRouter } from 'next/navigation';
 import { useRegisterActions } from 'kbar';
 import { useTheme } from 'next-themes';
@@ -9,11 +17,38 @@ import { cn } from '@/lib/utils';
 import { agentsAvailable, type AgentsSetup } from '@/features/agents/agents-setup';
 import { PASEO_OPEN_HISTORY } from '@/features/agents/bridge';
 import { probePaseo } from '@/features/agents/probe';
+import {
+  EMPTY_PANEL,
+  PANEL_STORAGE_KEY,
+  activatePanelTab,
+  activePanelHref,
+  closePanelTab,
+  openPanelTab,
+  parseStoredPanel,
+  updatePanelTab,
+  type PanelState
+} from '@/features/agents/side-panel';
+import { AgentSidePanel } from '@/features/agents/components/side-panel';
+import { useInPanel } from '@/features/agents/use-in-panel';
 import { NO_CHATS, usePaseoBridge, type PaseoBridge } from '@/features/agents/use-paseo-bridge';
+import { useProjectPages } from '@/hooks/use-project-pages';
 
 // Only remembers that a device was added; Paseo's page keeps the devices themselves.
 const WEB_DEVICE_STORAGE_KEY = 'devone-paseo-device';
 const AGENTS_ROUTE = '/agents';
+
+/** The DevOne pages beside the chat (side-panel.ts). */
+export interface SidePanel {
+  state: PanelState;
+  /** The active tab's page while the panel is open. */
+  activeHref: string | null;
+  open: (href: string) => void;
+  close: (id: string) => void;
+  activate: (id: string) => void;
+  update: (id: string, change: { href?: string; title?: string }) => void;
+  setWidth: (width: number) => void;
+  hide: () => void;
+}
 
 /** `add-device` is web only; `checking` and `down` describe getting to a frame. */
 export type FrameStatus = 'none' | 'add-device' | 'checking' | 'down' | 'ready';
@@ -34,9 +69,21 @@ interface AgentFrameValue {
   showWebDevices: () => void;
   frame: HTMLIFrameElement | null;
   setFrame: (frame: HTMLIFrameElement | null) => void;
+  panel: SidePanel;
 }
 
 const noop = () => {};
+
+const NO_PANEL: SidePanel = {
+  state: EMPTY_PANEL,
+  activeHref: null,
+  open: noop,
+  close: noop,
+  activate: noop,
+  update: noop,
+  setWidth: noop,
+  hide: noop
+};
 
 const Context = createContext<AgentFrameValue>({
   setup: { mode: 'none' },
@@ -50,7 +97,8 @@ const Context = createContext<AgentFrameValue>({
   addWebDevice: noop,
   showWebDevices: noop,
   frame: null,
-  setFrame: noop
+  setFrame: noop,
+  panel: NO_PANEL
 });
 
 export function useAgentFrame() {
@@ -69,10 +117,12 @@ export function AgentFrameProvider({
   const onAgents = useSelectedLayoutSegment() === 'agents';
   const [frame, setFrame] = useState<HTMLIFrameElement | null>(null);
   const pendingTarget = useRef<string | null>(null);
+  // A page in a side panel tab is already beside the agents; it never starts its own.
+  const inPanel = useInPanel();
 
   const mode = setup.mode;
-  const address = setup.mode === 'desktop' ? setup.address : null;
-  const webUrl = setup.mode === 'web' ? setup.webUrl : null;
+  const address = setup.mode === 'desktop' && !inPanel ? setup.address : null;
+  const webUrl = setup.mode === 'web' && !inPanel ? setup.webUrl : null;
 
   // Desktop: check the built-in Paseo is up before showing it.
   const [desktop, setDesktop] = useState<'checking' | 'ready' | 'down'>('checking');
@@ -117,6 +167,7 @@ export function AgentFrameProvider({
         : 'none';
 
   const bridge = usePaseoBridge(frame, frameSrc);
+  const panel = useSidePanel();
   const { listed, open } = bridge;
 
   const goOpen = useCallback(
@@ -194,7 +245,8 @@ export function AgentFrameProvider({
         addWebDevice,
         showWebDevices,
         frame,
-        setFrame
+        setFrame,
+        panel
       }}
     >
       {children}
@@ -202,11 +254,77 @@ export function AgentFrameProvider({
   );
 }
 
+let panelTabCount = 0;
+const newTabId = () => `${Date.now().toString(36)}-${(panelTabCount++).toString(36)}`;
+
+/** The side panel's tabs, kept in this browser so they come back after a reload. */
+function useSidePanel(): SidePanel {
+  const [state, setState] = useState<PanelState>(EMPTY_PANEL);
+  const loaded = useRef(false);
+  useEffect(() => {
+    try {
+      setState(parseStoredPanel(localStorage.getItem(PANEL_STORAGE_KEY)));
+    } catch {}
+    loaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!loaded.current) return;
+    try {
+      localStorage.setItem(PANEL_STORAGE_KEY, JSON.stringify(state));
+    } catch {}
+  }, [state]);
+
+  const open = useCallback((href: string) => setState((s) => openPanelTab(s, href, newTabId)), []);
+  const close = useCallback((id: string) => setState((s) => closePanelTab(s, id)), []);
+  const activate = useCallback((id: string) => setState((s) => activatePanelTab(s, id)), []);
+  const update = useCallback(
+    (id: string, change: { href?: string; title?: string }) =>
+      setState((s) => updatePanelTab(s, id, change)),
+    []
+  );
+  const setWidth = useCallback(
+    (width: number) => setState((s) => (s.width === width ? s : { ...s, width })),
+    []
+  );
+  const hide = useCallback(() => setState((s) => ({ ...s, open: false })), []);
+  return useMemo(
+    () => ({
+      state,
+      activeHref: activePanelHref(state),
+      open,
+      close,
+      activate,
+      update,
+      setWidth,
+      hide
+    }),
+    [state, open, close, activate, update, setWidth, hide]
+  );
+}
+
 /** The agent frame: loaded once, then only hidden while other pages are shown. */
-export function AgentFrame() {
+export function AgentFrame({
+  projects,
+  agents
+}: {
+  projects: readonly { id: string }[];
+  agents: boolean;
+}) {
   const t = useT();
   const { setup, frameSrc, onAgents, frame, setFrame } = useAgentFrame();
   const { resolvedTheme } = useTheme();
+  // The pages the side panel's + offers: the sidebar's, less Agents itself.
+  const pages = useProjectPages(projects, agents).filter((page) => page.url !== '/agents');
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+  useEffect(() => {
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setContainerWidth(entry.contentRect.width);
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [container]);
 
   // Paseo focuses its message box as it loads, even while hidden, which would swallow DevOne's
   // keyboard shortcuts. A window blur is how focus moving into the frame shows up here.
@@ -226,22 +344,26 @@ export function AgentFrame() {
   return (
     // `invisible`, not `hidden`: the frame keeps its size, so Paseo doesn't re-lay itself out.
     <div
+      ref={setContainer}
       className={cn(
-        'bg-background absolute inset-x-0 top-(--titlebar-height) bottom-0 z-10',
+        'bg-background absolute inset-x-0 top-(--titlebar-height) bottom-0 z-10 flex',
         !onAgents && 'invisible'
       )}
       inert={!onAgents}
     >
-      {/* Paseo needs its full application capabilities. */}
-      {/* oxlint-disable-next-line jsx-a11y/iframe-has-title, react/iframe-missing-sandbox */}
-      <iframe
-        ref={setFrame}
-        key={key}
-        className='block h-full w-full border-0'
-        title={t('agents.frameTitle')}
-        src={frameSrc}
-        allow='clipboard-read; clipboard-write; microphone; local-network-access; loopback-network'
-      />
+      <div className='min-w-0 flex-1'>
+        {/* Paseo needs its full application capabilities. */}
+        {/* oxlint-disable-next-line jsx-a11y/iframe-has-title, react/iframe-missing-sandbox */}
+        <iframe
+          ref={setFrame}
+          key={key}
+          className='block h-full w-full border-0'
+          title={t('agents.frameTitle')}
+          src={frameSrc}
+          allow='clipboard-read; clipboard-write; microphone; local-network-access; loopback-network'
+        />
+      </div>
+      {containerWidth > 0 && <AgentSidePanel pages={pages} containerWidth={containerWidth} />}
     </div>
   );
 }

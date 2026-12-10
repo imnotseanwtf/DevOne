@@ -15,8 +15,37 @@ its Git remote; **Show all chats** lists the rest), with new chat, add project a
 **Chat history** are in the account menu. Paseo's page stays loaded behind the other DevOne pages
 and hides its own sidebar.
 
+**Usage**, at the bottom of the sidebar, shows each agent login Paseo can read (Claude, Codex and
+the others under Paseo's Settings, Usage): the account it is signed in as, its plan, and how much of
+its first two limits (for Claude, Session and Weekly) is used. A limit turns red at 90%. Hovering a
+limit shows when it resets; pressing a login opens Paseo's Usage dialog with every limit. It
+refreshes every 5 minutes, and is hidden when Usage is turned off in Paseo.
+
+### One look
+
+Paseo uses DevOne's theme, light/dark and fonts, and follows every change at once. DevOne reads
+its own colours and font files (`src/features/agents/appearance.ts`) and sends them over the bridge;
+Paseo builds its theme from them the way it does for a theme plugin, and loads the font files from
+DevOne (`next.config.ts` lets it). Paseo's **Settings → Appearance** then says the theme and fonts
+follow DevOne; its font sizes still apply.
+
+### Pages beside the chat
+
+On the Agents page, Board, Database, Git and the other pages in the sidebar open in a panel beside
+the chat instead of replacing it. Ctrl- or ⌘-click opens the page itself. The panel has tabs: **+**
+opens another page, the middle button or × closes one, **Open as full page** leaves the chat for it,
+and the last button hides the panel. Drag the divider, or focus it and use the arrow keys, to resize
+it. The tabs are remembered in this browser.
+
+Each tab is a frame named `devone-panel` showing a DevOne page. A script in the page head
+(`src/app/layout.tsx`) sees that name before the first paint and marks the page, so it renders
+without DevOne's sidebar and header, never starts its own agents, and follows the theme of the page
+around it.
+
 The two pages talk with `postMessage` (`src/features/agents/bridge.ts`). DevOne never receives
-Paseo's password; it receives each chat's title, project, Git remote, branch, agent, state and time. Paseo
+Paseo's password; it receives each chat's title, project, Git remote, branch, agent, state and time,
+and each login's source, account name, plan and limits. DevOne sends Paseo its colours, fonts and
+font file addresses. Paseo
 answers only the page that frames it, and only from an allowed address: the desktop app tells its
 built-in Paseo, and a hosted web page lists the address in `devone.json`, made from
 `DEVONE_APP_URL`. Opened directly, or framed by anyone else, Paseo sends nothing. A computer or web

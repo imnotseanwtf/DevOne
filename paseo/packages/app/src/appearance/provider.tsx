@@ -14,12 +14,19 @@ import {
   useAppSettings,
   type AppSettings,
 } from "@/hooks/use-settings";
+import { useEmbeddedAppearance } from "@/embedded-bridge/appearance";
 import {
+  buildPluginTheme,
   rememberPluginThemeHost,
   usePluginThemeCatalog,
   type PluginThemeOption,
 } from "@/plugins/themes";
-import { PLUGIN_THEME_NAMES, PLUGIN_THEME_PREFERENCE, THEME_TO_UNISTYLES } from "@/styles/theme";
+import {
+  PLUGIN_THEME_NAMES,
+  PLUGIN_THEME_PREFERENCE,
+  THEME_TO_UNISTYLES,
+  type Theme,
+} from "@/styles/theme";
 import { applyAppearance } from "./apply";
 import { AppearanceSystemBars } from "./system-bars";
 
@@ -31,7 +38,7 @@ interface ContributedThemes {
 
 interface ApplyThemeInput {
   preference: AppSettings["theme"];
-  contributedTheme: PluginThemeOption | null;
+  contributedTheme: { theme: Theme } | null;
 }
 
 const ContributedThemesContext = createContext<ContributedThemes | null>(null);
@@ -65,13 +72,30 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     return options.find((option) => option.id === settings.pluginThemeId) ?? null;
   }, [options, settings.pluginThemeId, settings.theme]);
 
+  // Inside DevOne, DevOne's theme and fonts replace the ones chosen here.
+  const embedded = useEmbeddedAppearance((state) => state.appearance);
+  const embeddedTheme = useMemo(
+    () =>
+      embedded
+        ? {
+            theme: buildPluginTheme({
+              id: "devone-embedded",
+              name: "DevOne",
+              appearance: embedded.mode,
+              colors: embedded.colors,
+            }),
+          }
+        : null,
+    [embedded],
+  );
+
   const contentMaxWidth = resolveContentMaxWidth(settings);
   useEffect(() => {
     if (isLoading) return;
-    applyTheme({ preference: settings.theme, contributedTheme: selected });
+    applyTheme({ preference: settings.theme, contributedTheme: embeddedTheme ?? selected });
     applyAppearance({
-      uiFontFamily: settings.uiFontFamily,
-      monoFontFamily: settings.monoFontFamily,
+      uiFontFamily: embedded?.fonts.ui ?? settings.uiFontFamily,
+      monoFontFamily: embedded?.fonts.mono ?? settings.monoFontFamily,
       uiBaseFontSize: settings.uiBaseFontSize,
       contentFontSize: settings.contentFontSize,
       codeFontSize: settings.codeFontSize,
@@ -81,6 +105,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     setHasAppliedAppearance(true);
   }, [
     isLoading,
+    embedded,
+    embeddedTheme,
     selected,
     settings.theme,
     settings.uiFontFamily,

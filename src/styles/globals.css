@@ -64,6 +64,16 @@
   text-align: right;
 }
 
+/* A DevOne page in a tab of the Agents side panel (src/features/agents/side-panel.ts) is already
+   inside DevOne: no sidebar, header or window drag strip of its own. */
+html[data-panel] [data-slot='sidebar-gap'],
+html[data-panel] [data-slot='sidebar-container'],
+html[data-panel] [data-slot='sidebar-rail'],
+html[data-panel] [data-shell='header'],
+html[data-panel] .titlebar-strip {
+  display: none !important;
+}
+
 /* DevOne Desktop lays its window buttons over the page. On the web all of this measures zero. */
 :root {
   --titlebar-height: env(titlebar-area-height, 0px);

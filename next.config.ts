@@ -29,6 +29,16 @@ const nextConfig: NextConfig = {
   },
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production'
+  },
+  // The agents page (Paseo, on its own origin) loads DevOne's fonts to match its look
+  // (src/features/agents/appearance.ts). They are public files.
+  async headers() {
+    return [
+      {
+        source: '/_next/static/media/:path*',
+        headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }]
+      }
+    ];
   }
 };
 

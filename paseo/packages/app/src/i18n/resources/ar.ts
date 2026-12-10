@@ -2807,6 +2807,10 @@ export const ar: TranslationResources = {
       },
     },
     appearance: {
+      followsParent: {
+        title: "السمة والخطوط تتبع DevOne",
+        hint: "غيّرها من إعدادات DevOne. أحجام الخطوط أدناه ما زالت تُطبَّق هنا.",
+      },
       theme: {
         title: "سمة",
         accessibilityLabel: "الموضوع:{{value}}",

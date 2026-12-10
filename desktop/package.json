@@ -16,6 +16,7 @@
     "dist": "node ../scripts/build-paseo.mjs && node prepare-server.mjs && electron-builder --config electron-builder.config.cjs --publish never"
   },
   "dependencies": {
+    "electron-updater": "^6",
     "embedded-postgres": "18.4.0-beta.17",
     "pg": "^8.23.0",
     "qrcode": "1.5.4"

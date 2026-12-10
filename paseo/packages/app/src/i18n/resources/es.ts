@@ -2836,6 +2836,10 @@ export const es: TranslationResources = {
       },
     },
     appearance: {
+      followsParent: {
+        title: "El tema y las fuentes siguen a DevOne",
+        hint: "Cámbialos en los ajustes de DevOne. Los tamaños de fuente de abajo se siguen aplicando aquí.",
+      },
       theme: {
         title: "Tema",
         accessibilityLabel: "Tema:{{value}}",

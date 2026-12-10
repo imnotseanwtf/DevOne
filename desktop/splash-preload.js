@@ -19,3 +19,17 @@ if (location.protocol === 'file:') {
     onState: (callback) => ipcRenderer.on('connection:state', (_event, state) => callback(state))
   });
 }
+
+// The DevOne page asks for the update state and shows an Update button (main.js checks that the
+// page is the connected server's).
+if (location.protocol === 'http:' || location.protocol === 'https:') {
+  contextBridge.exposeInMainWorld('devoneUpdates', {
+    get: () => ipcRenderer.invoke('updates:get'),
+    install: () => ipcRenderer.invoke('updates:install'),
+    onState: (callback) => {
+      const listener = (_event, state) => callback(state);
+      ipcRenderer.on('updates:state', listener);
+      return () => ipcRenderer.removeListener('updates:state', listener);
+    }
+  });
+}

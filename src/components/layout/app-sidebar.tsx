@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { Icons } from '@/components/icons';
+import { DesktopUpdateButton } from '@/components/layout/desktop-update-button';
 import { ProjectSwitcherMenu, type FabProject } from '@/components/layout/project-switcher-fab';
 import { UserMenu } from '@/components/layout/user-menu';
 import { Button } from '@/components/ui/button';
@@ -21,19 +22,18 @@ import {
   SidebarRail,
   useSidebar
 } from '@/components/ui/sidebar';
-import { navGroups } from '@/config/nav-config';
 import {
   PASEO_OPEN_ADD_PROJECT,
   newChatTarget,
-  PASEO_OPEN_SCHEDULES
+  PASEO_OPEN_SCHEDULES,
+  PASEO_OPEN_USAGE
 } from '@/features/agents/bridge';
 import { useAgentFrame } from '@/features/agents/components/agent-frame-provider';
+import { AgentUsage } from '@/features/agents/components/agent-usage';
 import { ChatList } from '@/features/agents/components/chat-list';
 import { useSelectedProject } from '@/features/projects/use-selected-project';
-import { useFilteredNavGroups } from '@/hooks/use-nav';
+import { useProjectPages } from '@/hooks/use-project-pages';
 import { useT } from '@/i18n/client';
-
-const PROJECT_SLUG_PREFIX = '/projects/';
 
 export default function AppSidebar({
   projects,
@@ -46,35 +46,16 @@ export default function AppSidebar({
 }) {
   const pathname = usePathname();
   const params = useParams();
-  const filteredGroups = useFilteredNavGroups(navGroups, { agents });
   const { query } = useKBar();
   const { setOpenMobile } = useSidebar();
   const t = useT();
   const frame = useAgentFrame();
-  /** "/dashboard/devops" → the translated "DevOps"; unknown entries keep their own title. */
-  const titleOf = (url: string, fallback: string) =>
-    t.maybe(`nav.${url.split('/').filter(Boolean).at(-1)}`) ?? fallback;
+  const pages = useProjectPages(projects, agents);
 
   const routeProjectId =
     typeof params.projectId === 'string' ? decodeURIComponent(params.projectId) : null;
   const selectedId = useSelectedProject(routeProjectId);
   const selected = projects.find((project) => project.id === selectedId) ?? null;
-  // With none chosen, module links point at the first project so every tab works.
-  const linkProjectId = routeProjectId ?? selected?.id ?? projects[0]?.id ?? null;
-
-  function hrefFor(url: string): string {
-    if (!linkProjectId || !url.startsWith('/dashboard/')) return url;
-    // Dashboard goes to the project's own landing page.
-    if (url === '/dashboard/overview') return `${PROJECT_SLUG_PREFIX}${linkProjectId}`;
-    const slug = url.slice('/dashboard/'.length);
-    // /dashboard/projects is the project list itself, not a per-project view.
-    if (slug === 'projects') return url;
-    return `${PROJECT_SLUG_PREFIX}${linkProjectId}/${slug}`;
-  }
-
-  const items = filteredGroups.flatMap((group) =>
-    linkProjectId ? group.items : group.items.filter((item) => !item.url.startsWith('/dashboard/'))
-  );
 
   // On a narrow window the sidebar is a sheet: close it once the person has gone somewhere.
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
@@ -152,23 +133,29 @@ export default function AppSidebar({
           <SidebarGroupLabel>{t('agents.projectGrid')}</SidebarGroupLabel>
           <ProjectSwitcherMenu projects={projects} selectedId={selected?.id} />
           <SidebarMenu className='grid grid-cols-2 gap-0.5 group-data-[collapsible=icon]:grid-cols-1'>
-            {items.map((item) => {
-              const Icon = item.icon ? Icons[item.icon] : Icons.logo;
-              const href = hrefFor(item.url);
-              const isDashboard = item.url === '/dashboard/overview';
-              const title = isDashboard ? t('nav.dashboard') : titleOf(item.url, item.title);
-              const isActive = isDashboard
-                ? pathname === href
-                : [item.url, ...(item.activeFor ?? [])].some((url) => {
-                    const target = hrefFor(url);
-                    return pathname === target || pathname.startsWith(`${target}/`);
-                  });
+            {pages.map((page) => {
+              const Icon = page.icon ? Icons[page.icon] : Icons.logo;
+              const { href, title } = page;
+              // On the Agents page a DevOne page opens beside the chat; a modified click or the
+              // tab's "Open as full page" still goes there.
+              const beside = frame.onAgents && frame.status === 'ready' && page.url !== '/agents';
               return (
-                <SidebarMenuItem key={item.title}>
+                <SidebarMenuItem key={page.url}>
                   <SidebarMenuButton
-                    render={<Link href={href} aria-label={title} />}
-                    tooltip={title}
-                    isActive={isActive}
+                    render={
+                      <Link
+                        href={href}
+                        aria-label={title}
+                        onClick={(event) => {
+                          if (!beside || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                          event.preventDefault();
+                          setOpenMobile(false);
+                          frame.panel.open(href);
+                        }}
+                      />
+                    }
+                    tooltip={beside ? t('agents.panel.openBeside', { title }) : title}
+                    isActive={beside ? frame.panel.activeHref === href : page.isActive}
                     className='text-muted-foreground gap-1.5 px-1.5 text-[12.5px]'
                   >
                     <Icon aria-hidden='true' />
@@ -182,6 +169,10 @@ export default function AppSidebar({
       </SidebarContent>
 
       <SidebarFooter className='border-sidebar-border border-t'>
+        {frame.agentsAvailable && frame.bridge.usage && (
+          <AgentUsage usage={frame.bridge.usage} onOpen={() => openInPaseo(PASEO_OPEN_USAGE)} />
+        )}
+        <DesktopUpdateButton />
         <div className='flex items-center gap-0.5 group-data-[collapsible=icon]:flex-col'>
           <div className='flex min-w-0 flex-1'>
             <UserMenu username={username} />

@@ -64,7 +64,26 @@ export const en = {
     settings: 'Agent settings',
     history: 'Chat history',
     frameTitle: 'Paseo agents',
-    checking: 'Looking for Paseo'
+    checking: 'Looking for Paseo',
+    usage: {
+      title: 'Usage',
+      details: 'Usage details for {source}',
+      signedOut: 'Signed out. Sign in again in the agent.',
+      failed: 'Couldn’t refresh usage',
+      noAccount: 'Signed in',
+      noPercent: 'n/a',
+      resets: 'Resets {when}'
+    },
+    panel: {
+      label: 'Pages beside the chat',
+      openBeside: 'Open {title} beside the chat',
+      add: 'Open a page',
+      openFull: 'Open as full page',
+      hide: 'Hide panel',
+      closeTab: 'Close {title}',
+      resize: 'Resize panel',
+      loading: 'Loading…'
+    }
   },
   nav: {
     agents: 'Agents',
@@ -84,6 +103,14 @@ export const en = {
     terminal: 'Terminal',
     erd: 'ERD',
     overview: 'Overview'
+  },
+  desktopUpdate: {
+    ready: 'Update',
+    readyTitle: 'Restart DevOne to install {version}',
+    download: 'Get {version}',
+    downloadTitle: 'Open the download page for DevOne {version}',
+    downloading: 'Downloading {version}… {percent}%',
+    installing: 'Updating…'
   },
   userMenu: {
     signedInAs: 'Signed in as @{username}',

@@ -35,6 +35,7 @@ const { serverOrigin, partitionFor, probeServer } = require('./server-url');
 const { startSignIn } = require('./sign-in');
 const { migrate, startDatabase, testConnection } = require('./database');
 const { relayEndpoint, seedScript, startPaseo } = require('./paseo');
+const { startUpdater } = require('./updater');
 
 const DEFAULT_PORT = 31337;
 // DevOne's shared sign-in for the built-in server: a public (PKCE) OAuth application in Clerk with
@@ -51,8 +52,10 @@ const ui = (name) => path.join(__dirname, 'ui', name + '.html');
 let serverProcess = null;
 let database = null;
 let quitting = false;
-// True while the agents and database are shutting down; another quit must wait for that.
-let stopping = false;
+// Set while the agents and database are shutting down; another quit must wait for that.
+let stoppingServices = null;
+// In-app updates (updater.js); only in the installed app.
+let updater = null;
 let choosingDatabase = false;
 
 // The boot screen (ui/splash.html) shows what the app is really doing. Stages are
@@ -1007,6 +1010,112 @@ async function applyPendingReset() {
   fs.rmSync(resetPath(), { force: true });
 }
 
+// The DevOne page in the main window, served by the server it is connected to.
+function fromWorkspace(event) {
+  const origin = remoteConnection?.origin;
+  return Boolean(
+    origin &&
+    mainWindow &&
+    !mainWindow.isDestroyed() &&
+    event.sender === pageContents(mainWindow) &&
+    event.senderFrame &&
+    !event.senderFrame.parent &&
+    parseUrl(event.senderFrame.url)?.origin === origin
+  );
+}
+
+// The workspace page shows an Update button from this state (desktop-update-button.tsx).
+ipcMain.handle('updates:get', (event) =>
+  fromWorkspace(event) && updater ? updater.getState() : null
+);
+ipcMain.handle('updates:install', async (event) => {
+  if (fromWorkspace(event) && updater) await updater.install();
+});
+
+function sendUpdateState(state) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    pageContents(mainWindow).send('updates:state', state);
+  }
+}
+
+function messageBox(options) {
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+}
+
+async function checkForUpdates() {
+  const title = 'Check for Updates';
+  const current = app.getVersion();
+  if (!updater) {
+    return messageBox({
+      type: 'info',
+      title,
+      message: `DevOne ${current}`,
+      detail: 'Updates are checked in the installed app only.'
+    });
+  }
+  const state = await updater.check();
+  if (state.status === 'ready' || state.status === 'available') {
+    const ready = state.status === 'ready';
+    const { response } = await messageBox({
+      type: 'info',
+      title,
+      message: `DevOne ${state.version} is available`,
+      detail: ready
+        ? `You have ${current}. Restart DevOne to finish updating.`
+        : `You have ${current}. Download the new version from its release page.`,
+      buttons: [ready ? 'Restart now' : 'Download', 'Later'],
+      defaultId: 0,
+      cancelId: 1
+    });
+    if (response === 0) await updater.install();
+    return;
+  }
+  if (state.status === 'downloading') {
+    return messageBox({
+      type: 'info',
+      title,
+      message: `Downloading DevOne ${state.version}`,
+      detail: 'An Update button appears in the top bar when it is ready to install.'
+    });
+  }
+  if (state.status === 'error') {
+    return messageBox({
+      type: 'error',
+      title,
+      message: 'Could not check for updates',
+      detail: `${state.error}\n\nDetails are in ${logPath()}`
+    });
+  }
+  return messageBox({
+    type: 'info',
+    title,
+    message: 'DevOne is up to date',
+    detail: `You have the latest version, ${current}.`
+  });
+}
+
+/** Stops the server, the agents and the database; resolves when the database has shut down. */
+function stopServices() {
+  serverProcess?.kill();
+  if (stoppingServices) return stoppingServices;
+  if (!database && !agentsStarting) return Promise.resolve();
+  const pending = agentsStarting;
+  const stopDatabase = database?.stop;
+  database = null;
+  agentsStarting = null;
+  agents = null;
+  stoppingServices = Promise.all([
+    pending
+      ?.then((running) => running?.stop())
+      .catch((error) => log(`[agents] could not stop cleanly: ${error}`)),
+    stopDatabase?.().catch((error) => log(`[postgres] could not stop cleanly: ${error}`))
+  ]).finally(() => {
+    stoppingServices = null;
+  });
+  return stoppingServices;
+}
+
 function buildMenu(canEditConnection) {
   const isMac = process.platform === 'darwin';
   Menu.setApplicationMenu(
@@ -1030,7 +1139,11 @@ function buildMenu(canEditConnection) {
       },
       { role: 'editMenu' },
       { role: 'viewMenu' },
-      { role: 'windowMenu' }
+      { role: 'windowMenu' },
+      {
+        role: 'help',
+        submenu: [{ label: 'Check for Updates…', click: () => void checkForUpdates() }]
+      }
     ])
   );
 }
@@ -1062,6 +1175,17 @@ if (!gotLock) {
         config = readConfig();
       }
       startAgents(config);
+      if (app.isPackaged) {
+        updater = startUpdater({
+          log,
+          onState: sendUpdateState,
+          beforeInstall: () => {
+            quitting = true;
+            cancelSignIn();
+            return stopServices();
+          }
+        });
+      }
       const remote = process.env.DEVONE_URL || config.url;
       if (remote) {
         win = createRemoteWindow(remote);
@@ -1113,23 +1237,8 @@ if (!gotLock) {
     quitting = true;
     cancelSignIn();
     serverProcess?.kill();
-    if (stopping) return event.preventDefault();
-    if (!database && !agentsStarting) return;
+    if (!stoppingServices && !database && !agentsStarting) return;
     event.preventDefault();
-    stopping = true;
-    const pending = agentsStarting;
-    const stopDatabase = database?.stop;
-    database = null;
-    agentsStarting = null;
-    agents = null;
-    Promise.all([
-      pending
-        ?.then((running) => running?.stop())
-        .catch((error) => log(`[agents] could not stop cleanly: ${error}`)),
-      stopDatabase?.().catch((error) => log(`[postgres] could not stop cleanly: ${error}`))
-    ]).finally(() => {
-      stopping = false;
-      app.quit();
-    });
+    void stopServices().then(() => app.quit());
   });
 }

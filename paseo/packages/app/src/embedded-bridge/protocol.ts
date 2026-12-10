@@ -15,11 +15,15 @@ export const OPEN_ADD_PROJECT = "add-project";
 export const OPEN_SCHEDULES = "schedules";
 export const OPEN_SETTINGS = "settings";
 export const OPEN_HISTORY = "history";
+/** Opens Paseo's Usage dialog over the current page. */
+export const OPEN_USAGE = "usage";
 
 export const CHAT_STATUSES = ["needs-input", "working", "done", "idle"] as const;
 export type ChatStatus = (typeof CHAT_STATUSES)[number];
 
 export const MAX_CHATS = 50;
+export const MAX_USAGE = 12;
+export const MAX_USAGE_WINDOWS = 4;
 
 /** localStorage key (under the `@paseo:` namespace) holding `{ parents: string[] }`. */
 export const ALLOWED_PARENTS_STORAGE_KEY = "@paseo:embedded-parents";
@@ -40,6 +44,30 @@ export interface BridgeChat {
   updatedAt: string;
 }
 
+export interface BridgeUsageWindow {
+  /** "Session", "Weekly", ... */
+  label: string;
+  /** 0-100, rounded; null when the provider gives no percent. */
+  usedPct: number | null;
+  /** ISO 8601. */
+  resetsAt: string | null;
+}
+
+/** One usage source and the account it reads, e.g. Claude for you@example.com on Max. */
+export interface BridgeUsage {
+  id: string;
+  source: string;
+  account: string | null;
+  plan: string | null;
+  /** `signed-out`: the login expired or was rejected. `error`: the last read failed. */
+  status: "ok" | "signed-out" | "error";
+  message?: string;
+  /** The last successful values, kept through a failed refresh. */
+  windows: BridgeUsageWindow[];
+  /** ISO 8601 of the last successful read. */
+  updatedAt: string | null;
+}
+
 export interface ParentHelloMessage {
   source: typeof PARENT_SOURCE;
   type: "hello";
@@ -51,7 +79,62 @@ export interface ParentOpenMessage {
   target: string;
 }
 
-export type ParentMessage = ParentHelloMessage | ParentOpenMessage;
+/** The parent's theme colours, as hex, in the shape a theme plugin gives them. */
+export interface BridgeAppearanceColors {
+  background: string;
+  foreground: string;
+  raised: string;
+  control: string;
+  border: string;
+  accent: string;
+  mutedForeground: string;
+  ring: string;
+  sidebar: string;
+  sidebarSelected: string;
+}
+
+/** A font file the parent serves, loaded so its font stacks render the same here. */
+export interface BridgeFontFace {
+  family: string;
+  /** Absolute http(s) URL on the parent's origin. */
+  src: string;
+  weight: string;
+  style: string;
+  unicodeRange?: string;
+}
+
+/** The parent's look: Paseo uses it instead of its own theme and font settings. */
+export interface BridgeAppearance {
+  mode: "light" | "dark";
+  colors: BridgeAppearanceColors;
+  fonts: { ui: string; mono: string; faces: BridgeFontFace[] };
+}
+
+export interface ParentAppearanceMessage {
+  source: typeof PARENT_SOURCE;
+  type: "appearance";
+  appearance: BridgeAppearance;
+}
+
+export type ParentMessage = ParentHelloMessage | ParentOpenMessage | ParentAppearanceMessage;
+
+export const MAX_FONT_FACES = 48;
+const COLOR_KEYS = [
+  "background",
+  "foreground",
+  "raised",
+  "control",
+  "border",
+  "accent",
+  "mutedForeground",
+  "ring",
+  "sidebar",
+  "sidebarSelected",
+] as const satisfies readonly (keyof BridgeAppearanceColors)[];
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+// A font stack or family name; nothing that could close a CSS declaration or rule.
+const FONT_STACK = /^[^;{}<>\\]{1,400}$/;
+const FONT_DESCRIPTOR = /^[a-zA-Z0-9 .%+,-]{1,100}$/;
 
 export interface FrameStateMessage {
   source: typeof FRAME_SOURCE;
@@ -59,6 +142,8 @@ export interface FrameStateMessage {
   connected: boolean;
   activeKey: string | null;
   chats: BridgeChat[];
+  /** Absent when the host doesn't report usage or usage is off. */
+  usage?: BridgeUsage[];
 }
 
 export type OpenTarget = string;
@@ -110,12 +195,86 @@ export function parseParentMessage(
   const message = data as Record<string, unknown>;
   if (message.source !== PARENT_SOURCE) return null;
   if (message.type === "hello") return { source: PARENT_SOURCE, type: "hello" };
+  if (message.type === "appearance") {
+    const appearance = parseAppearance(message.appearance, origin);
+    return appearance ? { source: PARENT_SOURCE, type: "appearance", appearance } : null;
+  }
   if (message.type === "open") {
     if (typeof message.target !== "string" || message.target.trim().length === 0) return null;
     if (message.target.length > 2048) return null;
     return { source: PARENT_SOURCE, type: "open", target: message.target };
   }
   return null;
+}
+
+/**
+ * Validate an appearance. Font files must come from the parent's own origin. Returns null for
+ * anything malformed; never throws.
+ */
+export function parseAppearance(data: unknown, parentOrigin: string): BridgeAppearance | null {
+  if (typeof data !== "object" || data === null) return null;
+  const input = data as Record<string, unknown>;
+  if (input.mode !== "light" && input.mode !== "dark") return null;
+  const colors = parseColors(input.colors);
+  if (!colors) return null;
+  if (typeof input.fonts !== "object" || input.fonts === null) return null;
+  const fonts = input.fonts as Record<string, unknown>;
+  if (!isFontStack(fonts.ui) || !isFontStack(fonts.mono)) return null;
+  if (!Array.isArray(fonts.faces)) return null;
+  const origin = normalizeOrigin(parentOrigin);
+  if (!origin) return null;
+  const faces: BridgeFontFace[] = [];
+  for (const raw of fonts.faces.slice(0, MAX_FONT_FACES)) {
+    const face = parseFontFace(raw, origin);
+    if (!face) return null;
+    faces.push(face);
+  }
+  return { mode: input.mode, colors, fonts: { ui: fonts.ui, mono: fonts.mono, faces } };
+}
+
+function parseColors(data: unknown): BridgeAppearanceColors | null {
+  if (typeof data !== "object" || data === null) return null;
+  const input = data as Record<string, unknown>;
+  const colors: Partial<BridgeAppearanceColors> = {};
+  for (const key of COLOR_KEYS) {
+    const value = input[key];
+    if (typeof value !== "string" || !HEX_COLOR.test(value)) return null;
+    colors[key] = value;
+  }
+  return colors as BridgeAppearanceColors;
+}
+
+function isFontStack(value: unknown): value is string {
+  return typeof value === "string" && FONT_STACK.test(value);
+}
+
+function parseFontFace(data: unknown, origin: string): BridgeFontFace | null {
+  if (typeof data !== "object" || data === null) return null;
+  const face = data as Record<string, unknown>;
+  if (!isFontStack(face.family) || typeof face.src !== "string") return null;
+  if (typeof face.weight !== "string" || !FONT_DESCRIPTOR.test(face.weight)) return null;
+  if (typeof face.style !== "string" || !FONT_DESCRIPTOR.test(face.style)) return null;
+  const range = face.unicodeRange;
+  if (
+    range !== undefined &&
+    (typeof range !== "string" || !/^[uU0-9a-fA-F+?, -]{1,2000}$/.test(range))
+  ) {
+    return null;
+  }
+  let src: URL;
+  try {
+    src = new URL(face.src);
+  } catch {
+    return null;
+  }
+  if (normalizeOrigin(src.origin) !== origin) return null;
+  return {
+    family: face.family,
+    src: src.href,
+    weight: face.weight,
+    style: face.style,
+    ...(range === undefined ? {} : { unicodeRange: range }),
+  };
 }
 
 /**
@@ -139,12 +298,15 @@ export function frameStateMessage(input: {
   connected: boolean;
   activeKey: string | null;
   chats: readonly BridgeChat[];
+  usage?: readonly BridgeUsage[] | null;
 }): FrameStateMessage {
-  return {
+  const message: FrameStateMessage = {
     source: FRAME_SOURCE,
     type: "state",
     connected: input.connected,
     activeKey: input.activeKey,
     chats: input.chats.slice(0, MAX_CHATS),
   };
+  if (input.usage) message.usage = input.usage.slice(0, MAX_USAGE);
+  return message;
 }

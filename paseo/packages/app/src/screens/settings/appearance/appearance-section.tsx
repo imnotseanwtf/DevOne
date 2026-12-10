@@ -30,6 +30,7 @@ import {
 } from "@/hooks/use-settings";
 import { DEFAULT_MONO_FONT_STACK, DEFAULT_UI_FONT_STACK } from "@/styles/theme";
 import { isNative } from "@/constants/platform";
+import { useEmbeddedAppearance } from "@/embedded-bridge/appearance";
 import { settingsStyles } from "@/styles/settings";
 import { AppearancePreview } from "./appearance-preview";
 
@@ -278,7 +279,9 @@ function SyntaxRow({ value, onChange }: SyntaxRowProps) {
 export function AppearanceSection() {
   const { t } = useTranslation();
   const { settings, updateSettings } = useAppSettings();
-  const showInterfaceFontFamilyRow = !isNative;
+  // Inside DevOne, its theme and fonts are used; only the sizes are set here.
+  const followsParent = useEmbeddedAppearance((state) => state.appearance !== null);
+  const showInterfaceFontFamilyRow = !isNative && !followsParent;
   const uiFontPlaceholder = resolveDefaultStackPlaceholder(t, DEFAULT_UI_FONT_STACK);
   const monoFontPlaceholder = resolveDefaultStackPlaceholder(t, DEFAULT_MONO_FONT_STACK);
 
@@ -411,9 +414,22 @@ export function AppearanceSection() {
   return (
     <View>
       <SettingsSection title={t("settings.appearance.theme.title")}>
-        <View style={[settingsStyles.card, styles.themeCard]}>
-          <ThemePicker />
-        </View>
+        {followsParent ? (
+          <View style={[settingsStyles.card, settingsStyles.row]}>
+            <View style={settingsStyles.rowContent}>
+              <Text style={settingsStyles.rowTitle}>
+                {t("settings.appearance.followsParent.title")}
+              </Text>
+              <Text style={settingsStyles.rowHint}>
+                {t("settings.appearance.followsParent.hint")}
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <View style={[settingsStyles.card, styles.themeCard]}>
+            <ThemePicker />
+          </View>
+        )}
       </SettingsSection>
       <SettingsSection title={t("settings.appearance.fonts.title")}>
         <View style={settingsStyles.card}>
@@ -447,17 +463,19 @@ export function AppearanceSection() {
             onChangeDraft={handleContentSizeChange}
             onCommit={commitContentSize}
           />
-          <FontFamilyRow
-            title={t("settings.appearance.fonts.codeFont")}
-            hint={t("settings.appearance.fonts.codeFontHint")}
-            accessibilityLabel={t("settings.appearance.fonts.codeFontAccessibility")}
-            placeholder={monoFontPlaceholder}
-            value={settings.monoFontFamily}
-            draft={monoFontDraft}
-            withBorder
-            onChangeDraft={setMonoFontDraft}
-            onCommit={commitMonoFontFamily}
-          />
+          {followsParent ? null : (
+            <FontFamilyRow
+              title={t("settings.appearance.fonts.codeFont")}
+              hint={t("settings.appearance.fonts.codeFontHint")}
+              accessibilityLabel={t("settings.appearance.fonts.codeFontAccessibility")}
+              placeholder={monoFontPlaceholder}
+              value={settings.monoFontFamily}
+              draft={monoFontDraft}
+              withBorder
+              onChangeDraft={setMonoFontDraft}
+              onCommit={commitMonoFontFamily}
+            />
+          )}
           <FontSizeRow
             title={t("settings.appearance.fonts.codeSize")}
             hint={t("settings.appearance.fonts.codeSizeHint")}

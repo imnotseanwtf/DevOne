@@ -12,6 +12,7 @@ import { I18nProvider } from '@/i18n/client';
 import { messagesByLocale } from '@/i18n/messages';
 import { getLocale } from '@/i18n/server';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
+import { PANEL_DETECT_SCRIPT } from '@/features/agents/side-panel';
 import '../styles/globals.css';
 
 const META_THEME_COLORS = {
@@ -60,6 +61,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang={locale} suppressHydrationWarning data-theme={themeToApply} data-font={font}>
+      <head>
+        {/* Before the first paint, so a side panel tab never flashes DevOne's sidebar. */}
+        <script dangerouslySetInnerHTML={{ __html: PANEL_DETECT_SCRIPT }} />
+      </head>
       <body
         className={cn(
           'bg-background overflow-x-hidden overscroll-none font-sans antialiased',

@@ -4,6 +4,13 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- **Desktop, updates**: DevOne Desktop updates itself. It downloads new releases in the background and shows an **Update** button in the sidebar that installs the new version and restarts, without opening the browser. **Help → Check for Updates…** checks right away. Windows and Linux (`.deb`, `.rpm`) install in the app; unsigned macOS builds open the release page instead. Versions before this one have to be installed by hand once.
+- **Agents, usage**: the sidebar shows each agent login (Claude, Codex, …) with the account it is signed in as, its plan, and how much of its Session and Weekly limits is used. Hover a limit for when it resets; press a login for every limit in Paseo's Usage dialog.
+- **Agents, one look**: the Agents page uses DevOne's theme, light/dark and fonts, and changes with them at once.
+- **Agents, pages beside the chat**: on the Agents page, Board, Database, Git and the other pages open in a resizable panel with tabs beside the chat, so you can keep both in view.
+
 ## [1.4.2] - 2026-12-10
 
 ### Changed

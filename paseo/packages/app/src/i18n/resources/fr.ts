@@ -2836,6 +2836,10 @@ export const fr: TranslationResources = {
       },
     },
     appearance: {
+      followsParent: {
+        title: "Le thème et les polices suivent DevOne",
+        hint: "Modifiez-les dans les réglages de DevOne. Les tailles de police ci-dessous s'appliquent toujours ici.",
+      },
       theme: {
         title: "Thème",
         accessibilityLabel: "Thème : {{value}}",

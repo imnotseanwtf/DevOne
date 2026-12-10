@@ -9,6 +9,7 @@ import { requireUser } from '@/lib/auth/session';
 import { isDemoMode } from '@/lib/demo';
 import { resolveAgentsSetup } from '@/features/agents/agents-setup';
 import { AgentFrameProvider, AgentFrame } from '@/features/agents/components/agent-frame-provider';
+import { PanelAppearanceFollower } from '@/features/agents/components/panel-appearance';
 import { ShellHeader } from '@/components/layout/shell-header';
 import { cookies } from 'next/headers';
 
@@ -56,7 +57,8 @@ export default async function DashboardShell({ children }: { children: React.Rea
               {children}
               <InfoSidebar side='right' />
             </InfobarProvider>
-            <AgentFrame />
+            <AgentFrame projects={switcherProjects} agents={agents} />
+            <PanelAppearanceFollower />
           </SidebarInset>
         </SidebarProvider>
       </AgentFrameProvider>

@@ -2818,6 +2818,10 @@ export const ptBR: TranslationResources = {
       },
     },
     appearance: {
+      followsParent: {
+        title: "O tema e as fontes seguem o DevOne",
+        hint: "Altere-os nas configurações do DevOne. Os tamanhos de fonte abaixo continuam valendo aqui.",
+      },
       theme: {
         title: "Tema",
         accessibilityLabel: "Tema: {{value}}",

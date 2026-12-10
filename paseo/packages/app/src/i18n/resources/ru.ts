@@ -2823,6 +2823,10 @@ export const ru: TranslationResources = {
       },
     },
     appearance: {
+      followsParent: {
+        title: "Тема и шрифты следуют DevOne",
+        hint: "Меняйте их в настройках DevOne. Размеры шрифтов ниже по-прежнему применяются здесь.",
+      },
       theme: {
         title: "Тема",
         accessibilityLabel: "Тема: {{value}}",

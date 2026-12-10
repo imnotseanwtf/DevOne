@@ -2743,6 +2743,10 @@ export const zhCN: TranslationResources = {
       },
     },
     appearance: {
+      followsParent: {
+        title: "主题和字体跟随 DevOne",
+        hint: "请在 DevOne 的设置中更改。下方的字号仍在此处生效。",
+      },
       theme: {
         title: "主题",
         accessibilityLabel: "主题：{{value}}",

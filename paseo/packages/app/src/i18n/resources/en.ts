@@ -2905,6 +2905,10 @@ export const en = {
       },
     },
     appearance: {
+      followsParent: {
+        title: "Theme and fonts follow DevOne",
+        hint: "Change them in DevOne's settings. Font sizes below still apply here.",
+      },
       theme: {
         title: "Theme",
         accessibilityLabel: "Theme: {{value}}",

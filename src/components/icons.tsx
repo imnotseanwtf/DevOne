@@ -97,6 +97,7 @@ import {
   IconLayoutDashboard,
   IconLayoutKanban,
   IconLayoutSidebar,
+  IconLayoutSidebarRight,
   IconLoader2,
   IconLock,
   IconLogin,
@@ -212,6 +213,7 @@ export const Icons = {
   dashboard: IconLayoutDashboard,
   kanban: IconLayoutKanban,
   panelLeft: IconLayoutSidebar,
+  panelRight: IconLayoutSidebarRight,
 
   // User
   user: IconUser,

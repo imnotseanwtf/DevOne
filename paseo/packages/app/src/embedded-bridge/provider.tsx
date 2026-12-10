@@ -14,6 +14,10 @@ import { useHostRuntimeConnectionStatuses, useHosts } from "@/runtime/host-runti
 import { useSessionStore } from "@/stores/session-store";
 import { useSidebarWorkspacesList } from "@/hooks/use-sidebar-workspaces-list";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+import { useTranslation } from "react-i18next";
+import { useUsageHostId } from "@/usage/hosts";
+import { useHostReportsUsage, useUsageHostReports } from "@/usage/queries";
+import { UsageModal } from "@/usage/usage-modal";
 import {
   buildNewWorkspaceRoute,
   buildOpenProjectRoute,
@@ -30,6 +34,7 @@ import {
   OPEN_NEW,
   OPEN_SCHEDULES,
   OPEN_SETTINGS,
+  OPEN_USAGE,
   frameStateMessage,
   isAllowedOrigin,
   newChatRepositoryKeys,
@@ -38,8 +43,10 @@ import {
   type FrameStateMessage,
 } from "./protocol";
 import { agentToChat, parseChatKey, workspaceRepositoryKey } from "./build-chats";
+import { useEmbeddedAppearance } from "./appearance";
+import { reportToUsage } from "./build-usage";
 import { activeChatKey } from "./routes";
-import type { BridgeChat } from "./protocol";
+import type { BridgeChat, BridgeUsage } from "./protocol";
 
 export interface EmbeddedBridgeState {
   /** True once an allowed parent has said hello. */
@@ -135,6 +142,24 @@ function useChats(): BridgeChat[] {
   }, [sessions]);
 }
 
+/**
+ * The usage host's reports, as DevOne's sidebar shows them. Polled only while embedded; null when
+ * the host doesn't report usage, so DevOne hides the section.
+ */
+function useUsage(embedded: boolean): BridgeUsage[] | null {
+  const { t } = useTranslation();
+  const usageHostId = useUsageHostId();
+  const serverId = embedded && isWeb ? usageHostId : null;
+  const reportsUsage = useHostReportsUsage(serverId ?? "");
+  const reports = useUsageHostReports({ serverId, shouldPoll: serverId !== null });
+  return useMemo(() => {
+    if (!serverId || !reportsUsage) return null;
+    return reports
+      .filter((report) => report.defaultEnabled !== false)
+      .map((report) => reportToUsage(report, t));
+  }, [reports, reportsUsage, serverId, t]);
+}
+
 export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<EmbeddedBridgeState>({ embedded: false, parentOrigin: null });
   const [allowedParents, setAllowedParents] = useState<string[]>([]);
@@ -143,16 +168,21 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
 
   const connected = useConnected();
   const chats = useChats();
+  const usage = useUsage(state.embedded);
+  // DevOne opens Usage from its own sidebar; Paseo's sidebar, which owns it otherwise, is hidden.
+  const [usageOpen, setUsageOpen] = useState(false);
+  const [usageMounted, setUsageMounted] = useState(false);
   const activeKey = useSessionStore((s) =>
     activeChatKey(pathname, (serverId) => s.sessions[serverId]?.focusedAgentId),
   );
 
-  const stateRef = useRef<{ connected: boolean; activeKey: string | null; chats: BridgeChat[] }>({
-    connected,
-    activeKey,
-    chats,
-  });
-  stateRef.current = { connected, activeKey, chats };
+  const stateRef = useRef<{
+    connected: boolean;
+    activeKey: string | null;
+    chats: BridgeChat[];
+    usage: BridgeUsage[] | null;
+  }>({ connected, activeKey, chats, usage });
+  stateRef.current = { connected, activeKey, chats, usage };
 
   const lastSentRef = useRef("");
 
@@ -172,6 +202,11 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
   }, [postToParent]);
 
   const handleOpen = useCallback((target: string) => {
+    if (target === OPEN_USAGE) {
+      setUsageMounted(true);
+      setUsageOpen(true);
+      return;
+    }
     const routes: Record<string, () => string> = {
       [OPEN_NEW]: buildNewWorkspaceRoute,
       [OPEN_ADD_PROJECT]: buildOpenProjectRoute,
@@ -223,8 +258,12 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
         postToParent(frameStateMessage(stateRef.current), event.origin);
         return;
       }
-      // `open` only once embedded and from the same allowed parent we answer.
+      // `open` and `appearance` only once embedded and from the same allowed parent we answer.
       if (parentOriginRef.current !== event.origin) return;
+      if (message.type === "appearance") {
+        useEmbeddedAppearance.getState().setAppearance(message.appearance);
+        return;
+      }
       handleOpen(message.target);
     };
     window.addEventListener("message", onMessage);
@@ -234,7 +273,17 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
   // Republish on change.
   useEffect(() => {
     publish();
-  }, [publish, connected, activeKey, chats, state.embedded]);
+  }, [publish, connected, activeKey, chats, usage, state.embedded]);
 
-  return <EmbeddedBridgeContext.Provider value={state}>{children}</EmbeddedBridgeContext.Provider>;
+  const closeUsage = useCallback(() => setUsageOpen(false), []);
+  const unmountUsage = useCallback(() => setUsageMounted(false), []);
+
+  return (
+    <EmbeddedBridgeContext.Provider value={state}>
+      {children}
+      {usageMounted ? (
+        <UsageModal visible={usageOpen} onClose={closeUsage} onDismiss={unmountUsage} />
+      ) : null}
+    </EmbeddedBridgeContext.Provider>
+  );
 }

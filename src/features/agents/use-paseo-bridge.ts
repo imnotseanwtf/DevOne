@@ -1,12 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { readAppearance } from '@/features/agents/appearance';
 import {
+  appearanceMessage,
   helloMessage,
   openMessage,
   parseFrameMessage,
   type PaseoChat,
-  type PaseoOpenTarget
+  type PaseoOpenTarget,
+  type PaseoUsage
 } from '@/features/agents/bridge';
 
 export interface PaseoBridge {
@@ -17,6 +20,8 @@ export interface PaseoBridge {
   /** Whether Paseo reports it is connected to a computer. */
   connected: boolean;
   chats: PaseoChat[];
+  /** Each agent login's limits; null when Paseo doesn't report usage. */
+  usage: PaseoUsage[] | null;
   /** Chat key currently open in Paseo. */
   activeKey: string | null;
   open: (target: PaseoOpenTarget) => void;
@@ -30,6 +35,7 @@ export const NO_CHATS = {
   listTimedOut: false,
   connected: false,
   chats: [] as PaseoChat[],
+  usage: null as PaseoUsage[] | null,
   activeKey: null as string | null
 };
 
@@ -51,6 +57,23 @@ export function usePaseoBridge(
     // Paseo starts listening some time after the frame's load event, and forgets us when it
     // reloads: keep saying hello until it answers, and again after every load.
     const hello = () => frame.contentWindow?.postMessage(helloMessage(), origin);
+    // Paseo uses DevOne's colours and fonts. Sent when it first answers (it forgets them on a
+    // reload) and whenever DevOne's theme, light/dark or font changes.
+    let sentAppearance = '';
+    const sendAppearance = (force: boolean) => {
+      const appearance = readAppearance();
+      if (!appearance) return;
+      const json = JSON.stringify(appearance);
+      if (!force && json === sentAppearance) return;
+      sentAppearance = json;
+      frame.contentWindow?.postMessage(appearanceMessage(appearance), origin);
+    };
+    const themeChanged = new MutationObserver(() => {
+      if (answered) sendAppearance(false);
+    });
+    const watched = { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] };
+    themeChanged.observe(document.documentElement, watched);
+    themeChanged.observe(document.body, watched);
     const onLoad = () => {
       answered = false;
       hello();
@@ -58,9 +81,10 @@ export function usePaseoBridge(
     const onMessage = (event: MessageEvent) => {
       const message = parseFrameMessage(event, { origin, source: frame.contentWindow });
       if (!message) return;
+      if (!answered) sendAppearance(true);
       answered = true;
-      const { connected, chats, activeKey } = message;
-      setState({ listed: true, listTimedOut: false, connected, chats, activeKey });
+      const { connected, chats, usage, activeKey } = message;
+      setState({ listed: true, listTimedOut: false, connected, chats, usage, activeKey });
     };
     window.addEventListener('message', onMessage);
     frame.addEventListener('load', onLoad);
@@ -74,6 +98,7 @@ export function usePaseoBridge(
     return () => {
       window.removeEventListener('message', onMessage);
       frame.removeEventListener('load', onLoad);
+      themeChanged.disconnect();
       clearInterval(retry);
       clearTimeout(giveUp);
     };

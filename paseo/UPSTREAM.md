@@ -33,6 +33,18 @@ Add a line here for every change, as the license asks.
   changes, previous agents), in place of the separate scripts, open-in-editor and git buttons
   (`screens/workspace/workspace-screen.tsx`). `workspace/open-in-editor/button.tsx` moved its
   target logic into an exported `useWorkspaceOpenTargets` hook so the menu can share it.
+- `packages/app`: the embedded-bridge `state` message also carries `usage` (each usage report's
+  source, account label, plan, status and first four windows; `embedded-bridge/build-usage.ts`), read
+  from the usage host and polled every 5 minutes only while embedded. It is left out when the host
+  doesn't report usage. The `usage` open target shows the Usage dialog (`usage/usage-modal.tsx`),
+  rendered by `EmbeddedBridgeProvider` because Paseo's sidebar, which owns it otherwise, is hidden.
+- `packages/app`: the parent can send `{ source: "devone", type: "appearance", appearance }` (mode,
+  ten theme colours as hex, UI and code font stacks, and font files on the parent's own origin;
+  validated in `embedded-bridge/protocol.ts`). `embedded-bridge/appearance.ts` keeps it and loads
+  the fonts; `appearance/provider.tsx` builds the theme with `buildPluginTheme` and uses the fonts
+  in place of the person's own choices; `screens/settings/appearance/appearance-section.tsx` shows
+  "Theme and fonts follow DevOne" in place of the theme and font family pickers. New strings
+  `settings.appearance.followsParent` in every language.
 - `scripts/build-daemon-web-ui.mjs`: runs `npm` through a shell on Windows, where it is `npm.cmd`
   and a direct spawn fails with `spawn npm ENOENT`.
 

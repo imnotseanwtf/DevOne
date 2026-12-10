@@ -111,6 +111,9 @@ jobs:
             desktop/dist/*.exe
             desktop/dist/*.deb
             desktop/dist/*.rpm
+            desktop/dist/*.zip
+            desktop/dist/*.blockmap
+            desktop/dist/latest*.yml
 
   release:
     name: Publish v${{ needs.version.outputs.version }}

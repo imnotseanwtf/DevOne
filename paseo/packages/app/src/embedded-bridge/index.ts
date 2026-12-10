@@ -7,3 +7,4 @@ export {
   type EmbeddedBridgeState,
 } from "./provider";
 export { activeChatKey } from "./routes";
+export { useEmbeddedAppearance } from "./appearance";

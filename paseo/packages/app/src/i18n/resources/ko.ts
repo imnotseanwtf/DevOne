@@ -2786,6 +2786,10 @@ export const ko: TranslationResources = {
       },
     },
     appearance: {
+      followsParent: {
+        title: "테마와 글꼴은 DevOne을 따릅니다",
+        hint: "DevOne 설정에서 변경하세요. 아래 글꼴 크기는 여기에서 계속 적용됩니다.",
+      },
       theme: {
         title: "테마",
         accessibilityLabel: "테마: {{value}}",
