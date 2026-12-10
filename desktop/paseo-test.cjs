@@ -23,7 +23,7 @@ assert.equal(off.PASEO_HOME, '/data/paseo');
 assert.equal(off.PASEO_LISTEN, '127.0.0.1:31338', 'this computer only');
 assert.equal(off.PASEO_PASSWORD, 'pw');
 assert.equal(off.PASEO_WEB_UI_ENABLED, 'true');
-assert.equal(off.PASEO_RELAY_ENABLED, 'false', 'no outside connection without a relay');
+assert.equal(off.PASEO_RELAY_ENABLED, undefined, "Paseo's own relay switch stays usable");
 assert.equal(off.PASEO_DICTATION_ENABLED, 'false');
 assert.equal(off.PASEO_VOICE_MODE_ENABLED, 'false');
 assert.equal(off.PASEO_HOST, undefined, "another Paseo's settings don't leak in");
@@ -187,8 +187,13 @@ assert.deepEqual(config.plugins.devone, {
   enabled: true
 });
 assert.deepEqual(config.plugins.mine, { enabled: true });
-assert.deepEqual(config.daemon, { listen: 'x' });
+assert.deepEqual(config.daemon, { listen: 'x', relay: { enabled: false } }, 'relay starts off');
 assert.equal(withThemePlugin({}, '/t').version, 1);
+assert.equal(
+  withThemePlugin({ daemon: { relay: { enabled: true } } }, '/t').daemon.relay.enabled,
+  true,
+  'relay turned on in Paseo stays on'
+);
 
 assert.equal(
   pairingLink('{"url":"https://app.paseo.sh/#offer=eyJ2Ijoy-_9"}\n'),

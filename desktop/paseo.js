@@ -25,12 +25,14 @@ function paseoEnv({ baseEnv, home, port, password, relay }) {
     PASEO_LISTEN: `127.0.0.1:${port}`,
     PASEO_PASSWORD: password,
     PASEO_WEB_UI_ENABLED: 'true',
-    PASEO_RELAY_ENABLED: relay ? 'true' : 'false',
     // Voice would download speech models.
     PASEO_DICTATION_ENABLED: 'false',
     PASEO_VOICE_MODE_ENABLED: 'false'
   });
+  // Without a "relay" setting, relay stays Paseo's own choice (off until turned on in its
+  // Mobile settings). Setting PASEO_RELAY_ENABLED would lock that switch.
   if (relay) {
+    env.PASEO_RELAY_ENABLED = 'true';
     env.PASEO_RELAY_ENDPOINT = relay;
     env.PASEO_RELAY_USE_TLS = relay.endsWith(':443') ? 'true' : 'false';
   }
@@ -134,9 +136,12 @@ function seedScript({ serverId, port, password, mode, parentOrigin }) {
 
 /** Paseo's config.json with DevOne's theme plugin switched on. */
 function withThemePlugin(config, pluginDir) {
+  const relay = config.daemon?.relay ?? {};
   return {
     version: 1,
     ...config,
+    // Paseo treats a missing value as "on"; start with relay off until the person enables it.
+    daemon: { ...config.daemon, relay: { ...relay, enabled: relay.enabled ?? false } },
     pluginsEnabled: true,
     plugins: {
       ...config.plugins,

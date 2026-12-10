@@ -461,19 +461,20 @@ async function showRemoteAccess() {
   if (!agents) {
     return show({ detail: `Agents aren’t running. Details are in ${logPath()}` });
   }
-  if (!agents.relay) {
-    return show({
-      detail: `Remote access is off. Add "relay": "relay.example.com:443" to ${configPath()}, then restart DevOne.`
-    });
-  }
+  // Without DevOne's "relay" setting, relay is whatever Paseo's Mobile settings say.
   let link = '';
   try {
     link = await agents.pairingLink();
   } catch (error) {
     log(`[agents] ${error}`);
   }
+  if (!link && !agents.relay) {
+    return show({
+      detail: `Remote access is off. Turn on relay under Settings, Mobile in the Agents page, or add "relay": "relay.example.com:443" to ${configPath()} and restart DevOne.`
+    });
+  }
   if (!link) return show({ detail: `Could not make a pairing link. Details are in ${logPath()}` });
-  remoteAccess = { link, password: agents.password, relay: agents.relay };
+  remoteAccess = { link, password: agents.password, relay: agents.relay || 'Paseo relay' };
   openRemoteWindow();
 }
 

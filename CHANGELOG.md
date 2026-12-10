@@ -4,6 +4,12 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-10
+
+### Fixed
+
+- **Desktop, agents**: turning on relay under **Settings → Mobile** in the Agents page no longer fails with "Relay is controlled by a daemon launch override". DevOne only sets relay itself when `config.json` has a `"relay"` setting; otherwise relay starts off and Paseo's switch controls it. **Remote access…** uses Paseo's relay when it is on.
+
 ## [1.4.0] - 2026-12-10
 
 ### Added
