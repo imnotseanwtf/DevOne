@@ -4,6 +4,8 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-10
+
 ### Added
 
 - **Desktop, updates**: DevOne Desktop updates itself. It downloads new releases in the background and shows an **Update** button in the sidebar that installs the new version and restarts, without opening the browser. **Help → Check for Updates…** checks right away. Windows and Linux (`.deb`, `.rpm`) install in the app; unsigned macOS builds open the release page instead. Versions before this one have to be installed by hand once.
