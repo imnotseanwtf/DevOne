@@ -4,6 +4,8 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-10
+
 ### Changed
 
 - **Desktop, built-in server**: signs in through DevOne's Clerk with a public OAuth client, so a local install needs no Clerk setup. `DEVONE_CLERK_CLIENT_SECRET` is now optional for any DevOne server whose Clerk client is public.

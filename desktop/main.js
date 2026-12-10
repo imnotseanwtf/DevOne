@@ -39,7 +39,7 @@ const DEFAULT_PORT = 31337;
 // DevOne's shared sign-in for the built-in server: a public (PKCE) OAuth application in Clerk with
 // the redirect URI http://127.0.0.1:31337/api/auth/clerk/callback. The client ID is not a secret.
 const CLERK_ISSUER = 'https://clerk.dev-one.site';
-const CLERK_CLIENT_ID = '';
+const CLERK_CLIENT_ID = 'XZ4HujlbALyO9EmT';
 const SESSION_COOKIE = 'devone_session';
 // Tells the DevOne page where the built-in Paseo is (src/app/agents/page.tsx).
 const AGENTS_COOKIE = 'devone_agents_local';
