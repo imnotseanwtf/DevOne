@@ -1,3 +1,4 @@
+import { BaseRefPicker, type BaseRefPickerProps } from "@/git/base-ref-picker";
 import type { DiffFileHeader } from "@/git/diff-snapshot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { floatingActionsClearance } from "@/components/ui/floating-action-button";
@@ -485,6 +486,8 @@ interface ChangesRepositoryToolbarModel {
 }
 
 interface ChangesComparisonToolbarModel {
+  /** Shown beside the mode while it compares against a base. */
+  basePicker: BaseRefPickerProps | null;
   committedDescription?: string;
   diffMode: "uncommitted" | "base" | "all";
   mode: ChangesToolbarMode;
@@ -503,6 +506,7 @@ interface ChangesHeaderProps {
 
 interface BuildChangesHeaderModelInput {
   baseRef: string | null;
+  defaultBaseRef: string | null;
   isWorktree: boolean;
   branchName: string | null;
   committedDescription?: string;
@@ -539,6 +543,16 @@ function buildChangesHeaderModel(input: BuildChangesHeaderModelInput): {
       workspaceId: input.workspaceId,
     },
     comparison: {
+      basePicker:
+        input.diffMode === "uncommitted"
+          ? null
+          : {
+              serverId: input.serverId,
+              workspaceId: input.workspaceId,
+              cwd: input.cwd,
+              defaultBaseRef: input.defaultBaseRef,
+              currentBranch: input.branchName,
+            },
       committedDescription: input.committedDescription,
       diffMode: input.diffMode,
       mode: input.mode,
@@ -778,6 +792,7 @@ function ChangesComparisonToolbar({
           onSelectBase={model.onSelectBase}
           onSelectAll={model.onSelectAll}
         />
+        {model.basePicker ? <BaseRefPicker {...model.basePicker} /> : null}
         {model.selectedDiffStat ? (
           <DiffStat
             additions={model.selectedDiffStat.additions}
@@ -1590,6 +1605,7 @@ export function ChangesSurface({
     notGit,
     statusErrorMessage,
     baseRef,
+    defaultBaseRef,
     currentBranchName,
     diffMode,
     selectUncommitted: handleSelectUncommitted,
@@ -1942,6 +1958,7 @@ export function ChangesSurface({
     () =>
       buildChangesHeaderModel({
         baseRef: baseRef ?? null,
+        defaultBaseRef: defaultBaseRef ?? null,
         isWorktree: isManagedWorktree(status),
         branchName: currentBranchName,
         committedDescription: committedDiffDescription,
@@ -1961,6 +1978,7 @@ export function ChangesSurface({
       }),
     [
       baseRef,
+      defaultBaseRef,
       status,
       committedDiffDescription,
       currentBranchName,

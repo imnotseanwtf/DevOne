@@ -53,12 +53,19 @@ Add a line here for every change, as the license asks.
   and `desktop/pick-directory.ts` fall back to it when there is no desktop bridge;
   `workspace/open-in-editor/{button.tsx,directory.ts}`, `workspace/open-in-file-manager/outside-folder.ts`
   and `add-project-flow/use-add-project-hosts.ts` treat host `serverId` as local.
-- `packages/app`: the embedded workspace header shows `BranchSwitcher` (searchable) beside the
-  workspace menu, and the menu's branch flyout, which covered the menu, is gone. The menu gained
-  **Switch project** (each other project's root workspace, or its latest) and **Add project…**.
+- `packages/app`: the embedded workspace header (`EmbeddedWorkspaceHeader` in
+  `embedded-bridge/workspace-panel.tsx`) shows `BranchSwitcher`, `WorkspaceOpenInEditorButton` and
+  the workspace menu. The menu has flat Git, Scripts and Project sections and no submenus (their
+  flyouts covered the menu at the window's right edge); **Switch project…** opens a searchable
+  combobox of each other project's root workspace (or its latest).
 - `packages/app`: each bridge chat also carries `folder`, its workspace's `projectRootPath`
   (`embedded-bridge/build-chats.ts`), and the `new-folder:<path>` open target opens a new chat in
   the project with that folder (`embedded-bridge/provider.tsx`).
+- `packages/app`: Changes can compare against any branch. `git/base-ref-picker.tsx` ("vs main",
+  searchable, shown beside the mode unless it is Uncommitted) stores the pick per checkout in
+  `git/working-diff-comparison` (`baseRef` next to `comparison`), and `git/use-working-diff.ts`
+  uses it in place of the checkout's own base. The daemon is unchanged: it already takes any
+  `baseRef` and diffs from the merge base.
 - `scripts/build-daemon-web-ui.mjs`: runs `npm` through a shell on Windows, where it is `npm.cmd`
   and a direct spawn fails with `spawn npm ENOENT`.
 

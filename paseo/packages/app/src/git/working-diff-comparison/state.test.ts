@@ -4,6 +4,8 @@ import {
   selectWorkingDiffComparisonInState,
   type WorkingDiffComparisonState,
   workingDiffComparisonKey,
+  selectWorkingDiffBaseRefInState,
+  resolveWorkingDiffBaseRefFromState,
 } from "./state";
 
 const checkout = { serverId: "server-1", workspaceId: "workspace-1", cwd: "/repo" };
@@ -43,4 +45,29 @@ describe("working diff comparison", () => {
       ).toBe("all");
     },
   );
+});
+
+describe("chosen base branch", () => {
+  const checkout = { serverId: "srv", workspaceId: "ws", cwd: "/repo" };
+
+  it("keeps a picked branch, and the mode beside it", () => {
+    let state = selectWorkingDiffBaseRefInState(
+      { overrides: {} },
+      { ...checkout, baseRef: " dev " },
+    );
+    expect(resolveWorkingDiffBaseRefFromState(state, checkout)).toBe("dev");
+    expect(resolveWorkingDiffComparisonFromState(state, checkout)).toBe("all");
+    state = selectWorkingDiffComparisonInState(state, { ...checkout, comparison: "base" });
+    expect(resolveWorkingDiffBaseRefFromState(state, checkout)).toBe("dev");
+    expect(resolveWorkingDiffComparisonFromState(state, checkout)).toBe("base");
+  });
+
+  it("goes back to the checkout's own base", () => {
+    let state = selectWorkingDiffBaseRefInState({ overrides: {} }, { ...checkout, baseRef: "dev" });
+    state = selectWorkingDiffBaseRefInState(state, { ...checkout, baseRef: null });
+    expect(resolveWorkingDiffBaseRefFromState(state, checkout)).toBeNull();
+    expect(
+      resolveWorkingDiffBaseRefFromState(state, { ...checkout, workspaceId: "other" }),
+    ).toBeNull();
+  });
 });

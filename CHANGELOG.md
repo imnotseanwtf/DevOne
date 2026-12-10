@@ -4,6 +4,15 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- **Agents, compare branches**: in Changes, **vs main** beside the mode picks another branch to compare against, searchable. Your branch's changes since it split from that branch show, as in a pull request; **Default** goes back.
+
+### Fixed
+
+- **Desktop, updates**: on Linux, DevOne installs the update in the background and stays usable while it asks for your password, then restarts on the new version. It used to freeze until the install finished, and the desktop offered to force-quit it. Closing the password prompt leaves DevOne as it was.
+- **Agents, workspace menu**: the editor has its own **Open** button beside the branch, the menu shows Git, Scripts and Project as flat sections, and **Switch project…** opens a searchable list. Submenus used to open over the menu.
+
 ## [1.4.4] - 2026-12-10
 
 ### Added

@@ -67,8 +67,7 @@ import { RetainedPanel } from "@/components/retained-panel";
 import { WorkspaceActions } from "@/git/workspace-actions";
 import { WorkspaceOpenInEditorButton } from "@/workspace/open-in-editor/button";
 import { useIsEmbedded } from "@/embedded-bridge";
-import { BranchSwitcher } from "@/components/branch-switcher";
-import { WorkspacePanel } from "@/embedded-bridge/workspace-panel";
+import { EmbeddedWorkspaceHeader } from "@/embedded-bridge/workspace-panel";
 import { WorkspaceScriptsButton, useWorkspaceScriptActions } from "@/screens/workspace/scripts";
 import { ImportSessionSheet } from "@/components/import-session-sheet";
 import { useNavigateToImportedAgent } from "@/hooks/use-import-session";
@@ -3256,30 +3255,20 @@ function WorkspaceScreenContent({
       <View style={styles.headerRight}>
         <PluginHeaderButtons serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
         {isEmbedded && workspaceDirectory ? (
-          <>
-            <BranchSwitcher
-              currentBranchName={currentBranchName}
-              serverId={normalizedServerId}
-              workspaceId={normalizedWorkspaceId}
-              workspaceDirectory={workspaceDirectory}
-              isGitCheckout={isGitCheckout}
-              testID="devone-branch-switcher"
-            />
-            <WorkspacePanel
-              serverId={normalizedServerId}
-              workspaceId={normalizedWorkspaceId}
-              cwd={workspaceDirectory}
-              projectId={workspaceDescriptor?.projectId ?? null}
-              isGitCheckout={isGitCheckout}
-              diffStat={workspaceDescriptor?.diffStat ?? null}
-              scripts={workspaceDescriptor?.scripts ?? []}
-              scriptActions={scriptActions}
-              canOpenPastAgents={canOpenImportSheet}
-              onOpenPastAgents={openImportSheet}
-              onOpenChanges={handleOpenChangesView}
-              onAddScript={handleOpenSetupTab}
-            />
-          </>
+          <EmbeddedWorkspaceHeader
+            serverId={normalizedServerId}
+            workspaceId={normalizedWorkspaceId}
+            cwd={workspaceDirectory}
+            workspace={workspaceDescriptor}
+            branchName={currentBranchName}
+            isGitCheckout={isGitCheckout}
+            activeFile={activeFileLocation}
+            scriptActions={scriptActions}
+            canOpenPastAgents={canOpenImportSheet}
+            onOpenPastAgents={openImportSheet}
+            onOpenChanges={handleOpenChangesView}
+            onAddScript={handleOpenSetupTab}
+          />
         ) : null}
         {isEmbedded ? null : (
           <>

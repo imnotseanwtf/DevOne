@@ -115,7 +115,9 @@ export const en = {
     download: 'Get {version}',
     downloadTitle: 'Open the download page for DevOne {version}',
     downloading: 'Downloading {version}… {percent}%',
-    installing: 'Updating…'
+    installing: 'Updating…',
+    cancelled: 'Update cancelled. Press Update to try again.',
+    failed: 'Update failed: {reason}'
   },
   userMenu: {
     signedInAs: 'Signed in as @{username}',

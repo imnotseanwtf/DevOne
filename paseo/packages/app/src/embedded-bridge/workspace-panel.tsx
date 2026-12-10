@@ -1,18 +1,18 @@
 // DevOne: one header menu for the workspace, in the style of T3 Code's. Shown only when Paseo
-// runs inside DevOne; it gathers the header's separate buttons (editor, scripts, git) and adds
-// changes, past agents and switching projects. The branch has its own searchable picker beside it
-// (BranchSwitcher), since a flyout of every branch covered this menu. See paseo/UPSTREAM.md.
-import { useCallback, useMemo, type ReactElement } from "react";
+// runs inside DevOne. Flat sections and no submenus: the header sits at the window's right edge,
+// where a submenu flyout covered the menu it came from. The editor has its own Open button
+// (WorkspaceOpenInEditorButton) and the branch its own picker (BranchSwitcher) beside this menu;
+// Switch project opens a searchable list. See paseo/UPSTREAM.md.
+import { useCallback, useMemo, useRef, useState, type ReactElement } from "react";
+import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
-  Check,
+  ArrowLeftRight,
   FileDiff,
   FolderOpen,
   FolderPlus,
-  GitPullRequest,
   History,
   LayoutList,
-  Laptop,
   Play,
   Plus,
   Square,
@@ -23,10 +23,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-  type MenuPageDefinition,
 } from "@/components/ui/dropdown-menu";
+import { Combobox, ComboboxItem, type ComboboxProps } from "@/components/ui/combobox";
 import { DiffStat } from "@/components/diff-stat";
 import { GIT_ACTION_ICONS } from "@/git/action-icons";
 import { actionsWithoutPrimary } from "@/git/policy";
@@ -37,27 +36,27 @@ import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store"
 import type { Theme } from "@/styles/theme";
 import { router } from "expo-router";
 import { buildOpenProjectRoute } from "@/utils/host-routes";
-import { OpenTargetMenuItem, useWorkspaceOpenTargets } from "@/workspace/open-in-editor/button";
 import type { WorkspaceScriptActions } from "@/screens/workspace/scripts/use-workspace-script-actions";
 import type { GitAction } from "@/git/policy";
-import type { OpenTarget } from "@/workspace/open-in-editor/button";
+import { BranchSwitcher } from "@/components/branch-switcher";
+import type { WorkspaceDescriptor } from "@/stores/session-store";
+import type { WorkspaceFileLocation } from "@/workspace/file-open";
+import { WorkspaceOpenInEditorButton } from "@/workspace/open-in-editor/button";
 
 const muted = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
-const icon = (Icon: typeof Laptop) => {
+const icon = (Icon: typeof Play) => {
   const Themed = withUnistyles(Icon);
   return <Themed size={14} uniProps={muted} />;
 };
 const LEADING = {
-  host: icon(Laptop),
   script: icon(Plus),
   project: icon(FolderOpen),
+  switchProject: icon(ArrowLeftRight),
   addProject: icon(FolderPlus),
-  git: icon(GitPullRequest),
   changes: icon(FileDiff),
   agents: icon(History),
   play: icon(Play),
   stop: icon(Square),
-  check: icon(Check),
 };
 const ThemedLayoutList = withUnistyles(LayoutList);
 const TRIGGER_ICON = <ThemedLayoutList size={16} uniProps={muted} />;
@@ -82,12 +81,50 @@ export interface WorkspacePanelProps {
   onAddScript: () => void;
 }
 
+/** The header's right side inside DevOne: branch, Open in editor, and the workspace menu. */
+export function EmbeddedWorkspaceHeader(
+  props: Omit<WorkspacePanelProps, "projectId" | "diffStat" | "scripts"> & {
+    workspace: WorkspaceDescriptor | null;
+    branchName: string | null;
+    activeFile: WorkspaceFileLocation | null;
+  },
+): ReactElement {
+  const { workspace, branchName, activeFile, ...panel } = props;
+  const projectId = workspace?.projectId ?? null;
+  return (
+    <>
+      <BranchSwitcher
+        currentBranchName={branchName}
+        serverId={panel.serverId}
+        workspaceId={panel.workspaceId}
+        workspaceDirectory={panel.cwd}
+        isGitCheckout={panel.isGitCheckout}
+        testID="devone-branch-switcher"
+      />
+      <WorkspaceOpenInEditorButton
+        serverId={panel.serverId}
+        cwd={panel.cwd}
+        projectId={projectId}
+        activeFile={activeFile}
+        hideLabels
+      />
+      <WorkspacePanel
+        {...panel}
+        projectId={projectId}
+        diffStat={workspace?.diffStat ?? null}
+        scripts={workspace?.scripts ?? []}
+      />
+    </>
+  );
+}
+
 export function WorkspacePanel(props: WorkspacePanelProps): ReactElement {
   const { serverId, cwd, isGitCheckout, scripts, scriptActions } = props;
   const { onAddScript, diffStat } = props;
-  const hostLabel = useHosts().find((host) => host.serverId === serverId)?.label ?? serverId;
-  const open = useWorkspaceOpenTargets({ serverId, cwd, projectId: props.projectId });
-  const { targets, effectivePreferredEditorId, handleSelectTarget, handleOpenTarget } = open;
+  const hosts = useHosts();
+  // Named only when there is more than one computer to tell apart.
+  const hostLabel =
+    hosts.length > 1 ? (hosts.find((host) => host.serverId === serverId)?.label ?? null) : null;
   const { gitActions } = useGitActions({ serverId, cwd, icons: GIT_ACTION_ICONS });
   const projects = useProjectChoices(serverId, props.projectId);
   const gitList = useMemo(
@@ -95,76 +132,9 @@ export function WorkspacePanel(props: WorkspacePanelProps): ReactElement {
       (gitActions.primary ? [gitActions.primary] : []).concat(actionsWithoutPrimary(gitActions)),
     [gitActions],
   );
-
-  const pages = useMemo((): MenuPageDefinition[] => {
-    const result: MenuPageDefinition[] = [];
-    if (targets.length > 1) {
-      result.push({
-        id: "open",
-        title: "Open in",
-        content: targets.map((target) => (
-          <OpenTargetMenuItem
-            key={target.id}
-            target={target}
-            isPreferred={target.id === effectivePreferredEditorId}
-            onSelect={handleSelectTarget}
-          />
-        )),
-      });
-    }
-    if (projects.length > 0) {
-      result.push({
-        id: "projects",
-        title: "Switch project",
-        content: (
-          <>
-            {projects.map((project) => (
-              <ProjectItem key={project.workspaceId} serverId={serverId} project={project} />
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem leading={LEADING.addProject} onSelect={openAddProject}>
-              Add project…
-            </DropdownMenuItem>
-          </>
-        ),
-      });
-    }
-    if (gitList.length > 0) {
-      result.push({
-        id: "git",
-        title: "Commit, push & PR",
-        content: gitList.map((action) => <GitItem key={action.id} action={action} />),
-      });
-    }
-    if (scripts.length > 0) {
-      result.push({
-        id: "scripts",
-        title: "Project scripts",
-        content: (
-          <>
-            {scripts.map((script) => (
-              <ScriptItem key={script.scriptName} script={script} actions={scriptActions} />
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem leading={LEADING.script} onSelect={onAddScript}>
-              Add project script
-            </DropdownMenuItem>
-          </>
-        ),
-      });
-    }
-    return result;
-  }, [
-    targets,
-    effectivePreferredEditorId,
-    handleSelectTarget,
-    projects,
-    serverId,
-    gitList,
-    scripts,
-    scriptActions,
-    onAddScript,
-  ]);
+  const anchorRef = useRef<View>(null);
+  const [pickingProject, setPickingProject] = useState(false);
+  const openProjectPicker = useCallback(() => setPickingProject(true), []);
 
   const changesTrailing = useMemo(
     () =>
@@ -178,90 +148,140 @@ export function WorkspacePanel(props: WorkspacePanelProps): ReactElement {
     ],
     [],
   );
-  const primaryOpen = open.canResolveWorkspace ? open.primaryOption : null;
+  const showGit = gitList.length > 0 || isGitCheckout;
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        testID="devone-workspace-panel"
-        accessibilityRole="button"
-        accessibilityLabel="Workspace"
-        style={triggerStyle}
-      >
-        {TRIGGER_ICON}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        width={300}
-        pages={pages}
-        scrollable
-        testID="devone-workspace-panel-menu"
-      >
-        <DropdownMenuLabel>{hostLabel}</DropdownMenuLabel>
-        {primaryOpen ? <OpenItem target={primaryOpen} onOpen={handleOpenTarget} /> : null}
-        {targets.length > 1 ? (
-          <DropdownMenuSubTrigger id="open" leading={LEADING.check}>
-            Choose editor
-          </DropdownMenuSubTrigger>
-        ) : null}
-        {scripts.length > 0 ? (
-          <DropdownMenuSubTrigger id="scripts" leading={LEADING.script}>
-            Project scripts
-          </DropdownMenuSubTrigger>
-        ) : (
+    <View ref={anchorRef} collapsable={false}>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          testID="devone-workspace-panel"
+          accessibilityRole="button"
+          accessibilityLabel="Workspace"
+          style={triggerStyle}
+        >
+          {TRIGGER_ICON}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          width={260}
+          scrollable
+          testID="devone-workspace-panel-menu"
+        >
+          {hostLabel ? <DropdownMenuLabel>{hostLabel}</DropdownMenuLabel> : null}
+          {showGit ? <DropdownMenuLabel>Git</DropdownMenuLabel> : null}
+          {gitList.map((action) => (
+            <GitItem key={action.id} action={action} />
+          ))}
+          {isGitCheckout ? (
+            <DropdownMenuItem
+              leading={LEADING.changes}
+              trailing={changesTrailing}
+              onSelect={props.onOpenChanges}
+            >
+              Changes
+            </DropdownMenuItem>
+          ) : null}
+          {showGit ? <DropdownMenuSeparator /> : null}
+          <DropdownMenuLabel>Scripts</DropdownMenuLabel>
+          {scripts.map((script) => (
+            <ScriptItem key={script.scriptName} script={script} actions={scriptActions} />
+          ))}
           <DropdownMenuItem leading={LEADING.script} onSelect={onAddScript}>
-            Add project script
+            Add script
           </DropdownMenuItem>
-        )}
-        {projects.length > 0 ? (
-          <DropdownMenuSubTrigger id="projects" leading={LEADING.project}>
-            Switch project
-          </DropdownMenuSubTrigger>
-        ) : (
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>Project</DropdownMenuLabel>
+          {projects.length > 0 ? (
+            <DropdownMenuItem leading={LEADING.switchProject} onSelect={openProjectPicker}>
+              Switch project…
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem leading={LEADING.addProject} onSelect={openAddProject}>
             Add project…
           </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        {gitList.length > 0 ? (
-          <DropdownMenuSubTrigger id="git" leading={LEADING.git}>
-            Commit, push & PR
-          </DropdownMenuSubTrigger>
-        ) : null}
-        {isGitCheckout ? (
           <DropdownMenuItem
-            leading={LEADING.changes}
-            trailing={changesTrailing}
-            onSelect={props.onOpenChanges}
+            leading={LEADING.agents}
+            disabled={!props.canOpenPastAgents}
+            onSelect={props.onOpenPastAgents}
           >
-            Changes
+            Previous agents
           </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          leading={LEADING.agents}
-          disabled={!props.canOpenPastAgents}
-          onSelect={props.onOpenPastAgents}
-        >
-          Previous agents
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ProjectPicker
+        serverId={serverId}
+        projects={projects}
+        open={pickingProject}
+        onOpenChange={setPickingProject}
+        anchorRef={anchorRef}
+      />
+    </View>
   );
 }
 
-function OpenItem({
-  target,
-  onOpen,
+const PROJECT_LEADING = LEADING.project;
+
+/** Searchable, like the branch picker; opened from the menu and anchored to its button. */
+function ProjectPicker({
+  serverId,
+  projects,
+  open,
+  onOpenChange,
+  anchorRef,
 }: {
-  target: OpenTarget;
-  onOpen: (target: OpenTarget) => void;
+  serverId: string;
+  projects: ProjectChoice[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  anchorRef: React.RefObject<View | null>;
 }): ReactElement {
-  const handleSelect = useCallback(() => onOpen(target), [onOpen, target]);
+  const options = useMemo(
+    () =>
+      projects.map((project) => ({
+        id: project.workspaceId,
+        label: project.name,
+        description: project.path,
+      })),
+    [projects],
+  );
+  const handleSelect = useCallback(
+    (workspaceId: string) => {
+      onOpenChange(false);
+      navigateToWorkspace({ serverId, workspaceId });
+    },
+    [onOpenChange, serverId],
+  );
+  const renderOption = useCallback<NonNullable<ComboboxProps["renderOption"]>>(
+    ({ option, selected, active, onPress }) => (
+      <ComboboxItem
+        label={option.label}
+        description={option.description}
+        selected={selected}
+        active={active}
+        onPress={onPress}
+        leadingSlot={PROJECT_LEADING}
+      />
+    ),
+    [],
+  );
   return (
-    <DropdownMenuItem leading={target.icon} onSelect={handleSelect}>
-      {`Open in ${target.label}`}
-    </DropdownMenuItem>
+    <Combobox
+      options={options}
+      value=""
+      onSelect={handleSelect}
+      searchable
+      placeholder="Switch project"
+      searchPlaceholder="Search projects"
+      emptyText="No other projects"
+      title="Switch project"
+      open={open}
+      onOpenChange={onOpenChange}
+      anchorRef={anchorRef}
+      desktopPlacement="bottom-end"
+      desktopPreventInitialFlash
+      desktopMinWidth={320}
+      renderOption={renderOption}
+    />
   );
 }
 
@@ -340,24 +360,6 @@ function useProjectChoices(serverId: string, currentProjectId: string | null): P
 
 function openAddProject(): void {
   router.push(buildOpenProjectRoute() as never);
-}
-
-function ProjectItem({
-  serverId,
-  project,
-}: {
-  serverId: string;
-  project: ProjectChoice;
-}): ReactElement {
-  const handleSelect = useCallback(
-    () => navigateToWorkspace({ serverId, workspaceId: project.workspaceId }),
-    [serverId, project.workspaceId],
-  );
-  return (
-    <DropdownMenuItem leading={LEADING.project} description={project.path} onSelect={handleSelect}>
-      {project.name}
-    </DropdownMenuItem>
-  );
 }
 
 const styles = StyleSheet.create((theme) => ({

@@ -13,7 +13,7 @@ import { useSessionStore } from "@/stores/session-store";
 import { diffEntryHeaders } from "./diff-snapshot";
 import { useCheckoutDiffQuery } from "@/git/use-diff-query";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
-import { useWorkingDiffComparison } from "@/git/working-diff-comparison";
+import { useWorkingDiffBaseRef, useWorkingDiffComparison } from "@/git/working-diff-comparison";
 
 interface UseWorkingDiffOptions {
   serverId: string;
@@ -50,7 +50,11 @@ export function useWorkingDiff({
     (state) => state.sessions[serverId]?.serverInfo?.features?.diffSubscription === true,
   );
   // COMPAT(diffSubscription): added in v0.15.0, remove after 2027-05-06.
-  const baseRef = (modernDiff ? gitStatus?.comparisonBaseRef : gitStatus?.baseRef) ?? undefined;
+  const defaultBaseRef =
+    (modernDiff ? gitStatus?.comparisonBaseRef : gitStatus?.baseRef) ?? undefined;
+  // A branch the person picked in Changes wins over the checkout's own base.
+  const { baseRef: chosenBaseRef } = useWorkingDiffBaseRef({ serverId, workspaceId, cwd });
+  const baseRef = chosenBaseRef ?? defaultBaseRef;
   const currentBranchName =
     gitStatus?.currentBranch && gitStatus.currentBranch !== "HEAD" ? gitStatus.currentBranch : null;
 
@@ -114,6 +118,7 @@ export function useWorkingDiff({
     notGit,
     statusErrorMessage,
     baseRef,
+    defaultBaseRef,
     currentBranchName,
     diffMode,
     selectUncommitted,

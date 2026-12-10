@@ -87,21 +87,39 @@ export function DesktopUpdateButton() {
     ? t('desktopUpdate.readyTitle', { version })
     : t('desktopUpdate.downloadTitle', { version });
 
+  // Set when the password prompt was closed ("cancelled") or the install failed (its reason).
+  const failure =
+    ready && state.error
+      ? state.error === 'cancelled'
+        ? t('desktopUpdate.cancelled')
+        : t('desktopUpdate.failed', { reason: state.error })
+      : null;
+
   return (
-    <Button
-      size='sm'
-      className='w-full group-data-[collapsible=icon]:size-7 group-data-[collapsible=icon]:p-0'
-      title={title}
-      aria-label={installing ? label : title}
-      disabled={installing}
-      onClick={() => void window.devoneUpdates?.install()}
-    >
-      {installing ? (
-        <Icons.spinner className='animate-spin' aria-hidden='true' />
-      ) : (
-        <Icons.download aria-hidden='true' />
+    <div className='flex flex-col gap-1'>
+      {failure && (
+        <p
+          className='text-muted-foreground px-2 text-xs group-data-[collapsible=icon]:hidden'
+          role='status'
+        >
+          {failure}
+        </p>
       )}
-      <span className='group-data-[collapsible=icon]:hidden'>{label}</span>
-    </Button>
+      <Button
+        size='sm'
+        className='w-full group-data-[collapsible=icon]:size-7 group-data-[collapsible=icon]:p-0'
+        title={title}
+        aria-label={installing ? label : title}
+        disabled={installing}
+        onClick={() => void window.devoneUpdates?.install()}
+      >
+        {installing ? (
+          <Icons.spinner className='animate-spin' aria-hidden='true' />
+        ) : (
+          <Icons.download aria-hidden='true' />
+        )}
+        <span className='group-data-[collapsible=icon]:hidden'>{label}</span>
+      </Button>
+    </div>
   );
 }

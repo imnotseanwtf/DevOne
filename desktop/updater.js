@@ -9,22 +9,26 @@ const { app, shell } = require('electron');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { installPackage, InstallCancelled } = require('./linux-install');
 
 const RELEASES = 'https://github.com/imnotseanwtf/devone/releases';
 const FIRST_CHECK_AFTER = 10 * 1000;
 const CHECK_EVERY = 4 * 60 * 60 * 1000;
 
+/** `deb` or `rpm` for an app installed from that package, else null. */
+function linuxPackageType() {
+  if (process.platform !== 'linux' || process.env.APPIMAGE) return null;
+  try {
+    const type = fs.readFileSync(path.join(process.resourcesPath, 'package-type'), 'utf8').trim();
+    return ['deb', 'rpm'].includes(type) ? type : null;
+  } catch {
+    return null;
+  }
+}
+
 function canInstallInApp() {
   if (process.platform === 'win32') return true;
-  if (process.platform === 'linux') {
-    if (process.env.APPIMAGE) return true;
-    try {
-      const type = fs.readFileSync(path.join(process.resourcesPath, 'package-type'), 'utf8');
-      return ['deb', 'rpm'].includes(type.trim());
-    } catch {
-      return false;
-    }
-  }
+  if (process.platform === 'linux') return Boolean(process.env.APPIMAGE || linuxPackageType());
   if (process.platform === 'darwin') {
     // DevOne.app/Contents/MacOS/DevOne → DevOne.app. Ad-hoc signatures have no team.
     const bundle = path.resolve(process.execPath, '..', '..', '..');
@@ -49,6 +53,8 @@ function firstLine(error) {
 function startUpdater({ log, onState, beforeInstall }) {
   const { autoUpdater } = require('electron-updater');
   const inApp = canInstallInApp();
+  const packageType = linuxPackageType();
+  let downloadedFile = null;
   const write = (level) => (message) => log(`[updates] ${level}${String(message)}`);
   autoUpdater.logger = { info: write(''), warn: write('warning: '), error: write('error: ') };
   autoUpdater.autoDownload = inApp;
@@ -72,7 +78,10 @@ function startUpdater({ log, onState, beforeInstall }) {
   autoUpdater.on('download-progress', (progress) =>
     set({ status: 'downloading', percent: Math.floor(progress.percent) })
   );
-  autoUpdater.on('update-downloaded', (info) => set({ status: 'ready', version: info.version }));
+  autoUpdater.on('update-downloaded', (info) => {
+    downloadedFile = info.downloadedFile ?? null;
+    set({ status: 'ready', version: info.version });
+  });
   autoUpdater.on('error', (error) => {
     log(`[updates] ${error instanceof Error ? error.stack : error}`);
     if (state.status === 'installing') {
@@ -103,10 +112,28 @@ function startUpdater({ log, onState, beforeInstall }) {
       return;
     }
     if (state.status !== 'ready') return;
-    set({ status: 'installing' });
+    set({ status: 'installing', error: '' });
+    if (packageType && downloadedFile) return installLinuxPackage(downloadedFile);
     await beforeInstall();
     // Silent: no installer wizard on Windows. Then start the new version.
     autoUpdater.quitAndInstall(true, true);
+  }
+
+  // .deb/.rpm: install while DevOne keeps running and stays responsive (linux-install.js), then
+  // stop it and start the new version. Closing the password prompt leaves everything as it was.
+  async function installLinuxPackage(file) {
+    try {
+      await installPackage({ type: packageType, file, log });
+    } catch (error) {
+      log(`[updates] ${error instanceof Error ? error.message : error}`);
+      const cancelled = error instanceof InstallCancelled;
+      set({ status: 'ready', error: cancelled ? 'cancelled' : firstLine(error) });
+      return;
+    }
+    log('[updates] Installed; restarting on the new version');
+    await beforeInstall();
+    app.relaunch();
+    app.quit();
   }
 
   setTimeout(() => void check(), FIRST_CHECK_AFTER);

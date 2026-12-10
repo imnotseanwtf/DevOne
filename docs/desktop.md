@@ -143,7 +143,7 @@ installs the new version and restarts DevOne. **Help → Check for Updates…** 
 | OS      | How it updates                                                                     |
 | ------- | ---------------------------------------------------------------------------------- |
 | Windows | Installs silently. A downloaded update is also installed when you quit DevOne.     |
-| Linux   | Installs the new `.deb` or `.rpm` with `dpkg` or `dnf`/`rpm`, asking for your password. |
+| Linux   | Installs the new `.deb` or `.rpm` with `dpkg` or `dnf`/`rpm`, asking for your password. DevOne stays usable while it installs, then restarts on the new version (`desktop/linux-install.js`). |
 | macOS   | macOS only installs updates into a Developer ID–signed app. Unsigned builds show **Get &lt;version&gt;**, which opens the release page to download the `.dmg`. In-app updates turn on by themselves once releases are signed. |
 
 Updates log to `devone.log` with the `[updates]` prefix. The button shows in the DevOne page of

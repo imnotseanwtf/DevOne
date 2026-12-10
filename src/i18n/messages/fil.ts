@@ -121,7 +121,9 @@ export const fil: MessageShape<typeof en> = {
     download: 'Kunin ang {version}',
     downloadTitle: 'Buksan ang download page ng DevOne {version}',
     downloading: 'Dina-download ang {version}… {percent}%',
-    installing: 'Nag-a-update…'
+    installing: 'Nag-a-update…',
+    cancelled: 'Kinansela ang update. Pindutin ang Update para subukan ulit.',
+    failed: 'Hindi natuloy ang update: {reason}'
   },
   userMenu: {
     signedInAs: 'Naka-sign in bilang @{username}',

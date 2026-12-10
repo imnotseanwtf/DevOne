@@ -1,7 +1,9 @@
 import { useCallback } from "react";
 import { create } from "zustand";
 import {
+  resolveWorkingDiffBaseRefFromState,
   resolveWorkingDiffComparisonFromState,
+  selectWorkingDiffBaseRefInState,
   selectWorkingDiffComparisonInState,
   type WorkingDiffCheckoutIdentity,
   type WorkingDiffComparison,
@@ -14,12 +16,31 @@ interface WorkingDiffComparisonStore extends WorkingDiffComparisonState {
       comparison: WorkingDiffComparison;
     },
   ) => void;
+  selectBaseRef: (input: WorkingDiffCheckoutIdentity & { baseRef: string | null }) => void;
 }
 
 const useWorkingDiffComparisonStore = create<WorkingDiffComparisonStore>((set) => ({
   overrides: {},
   select: (input) => set((state) => selectWorkingDiffComparisonInState(state, input)),
+  selectBaseRef: (input) => set((state) => selectWorkingDiffBaseRefInState(state, input)),
 }));
+
+/** The branch picked to compare this checkout against, or null for its own base. */
+export function useWorkingDiffBaseRef(input: WorkingDiffCheckoutIdentity): {
+  baseRef: string | null;
+  selectBaseRef: (baseRef: string | null) => void;
+} {
+  const { serverId, workspaceId, cwd } = input;
+  const baseRef = useWorkingDiffComparisonStore((state) =>
+    resolveWorkingDiffBaseRefFromState(state, { serverId, workspaceId, cwd }),
+  );
+  const select = useWorkingDiffComparisonStore((state) => state.selectBaseRef);
+  const selectBaseRef = useCallback(
+    (next: string | null) => select({ serverId, workspaceId, cwd, baseRef: next }),
+    [cwd, select, serverId, workspaceId],
+  );
+  return { baseRef, selectBaseRef };
+}
 
 export function useWorkingDiffComparison(input: WorkingDiffCheckoutIdentity): {
   comparison: WorkingDiffComparison;

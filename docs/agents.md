@@ -40,10 +40,14 @@ follow DevOne; its font sizes still apply.
 
 ### The workspace header
 
-Beside a chat, the header shows its branch and one menu. Press the branch to search the branches
-and switch. The menu opens the folder in an editor, runs project scripts, commits, pushes and opens
-pull requests, shows changes and previous agents, and **Switch project** moves to another project's
-folder (**Add project…** adds one).
+Beside a chat, the header shows its branch, an **Open** button and one menu. Press the branch to
+search the branches and switch. **Open** opens the folder in your editor; its arrow picks another
+editor. The menu commits, pushes and opens pull requests, shows changes, runs project scripts, and
+**Switch project…** searches your other projects and moves to one's folder (**Add project…** adds
+one).
+
+In **Changes**, **vs main** beside All changes or Committed picks the branch to compare against:
+your branch's changes since it split from that branch, as a pull request would show them.
 
 In the desktop app, **Open in** lists the editors on this computer (VS Code, Cursor, Windsurf,
 VSCodium, Zed, Sublime Text, JetBrains IDEs), a terminal and the file manager, and Add project's
