@@ -4,6 +4,8 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-10
+
 ### Added
 
 - **Agents, open in an editor**: in the desktop app, the workspace menu beside a chat opens the folder in VS Code, Cursor, Windsurf, VSCodium, Zed, Sublime Text or a JetBrains IDE (whichever are installed), a terminal, or the file manager. Add project's **Browse** shows the system folder picker.

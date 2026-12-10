@@ -1,6 +1,6 @@
 {
   "name": "dev-one",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "private": true,
   "description": "Self-hosted developer workspace: board, Git, databases, API client, docs, drawings, pipelines and SSH terminal in one place.",
   "homepage": "https://www.dev-one.site",
