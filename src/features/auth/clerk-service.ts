@@ -152,7 +152,7 @@ export async function resolveClerkSignIn(
   linkUserId?: string
 ): Promise<ClerkResult> {
   if (getClerkConfig()?.issuer !== identity.issuer) return { ok: false, reason: 'unavailable' };
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     try {
       const result = await getPrisma().$transaction(
         (transaction) => resolveIdentity(transaction, identity, intent, linkUserId),
@@ -165,6 +165,8 @@ export async function resolveClerkSignIn(
       return result;
     } catch (error) {
       if (!isRetryableConflict(error)) throw error;
+      // Without a pause, two sign-ups that clash on a username can clash on every retry too.
+      await new Promise((resolve) => setTimeout(resolve, Math.random() * 25 * (attempt + 1)));
     }
   }
   return { ok: false, reason: 'unavailable' };
