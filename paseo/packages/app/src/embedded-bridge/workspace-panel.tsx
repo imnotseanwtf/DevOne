@@ -1,12 +1,14 @@
 // DevOne: one header menu for the workspace, in the style of T3 Code's. Shown only when Paseo
 // runs inside DevOne; it gathers the header's separate buttons (editor, scripts, git) and adds
-// branch, changes and past agents. See paseo/UPSTREAM.md.
-import { useCallback, useEffect, useMemo, type ReactElement } from "react";
+// changes, past agents and switching projects. The branch has its own searchable picker beside it
+// (BranchSwitcher), since a flyout of every branch covered this menu. See paseo/UPSTREAM.md.
+import { useCallback, useMemo, type ReactElement } from "react";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
   Check,
   FileDiff,
-  GitBranch,
+  FolderOpen,
+  FolderPlus,
   GitPullRequest,
   History,
   LayoutList,
@@ -26,14 +28,15 @@ import {
   type MenuPageDefinition,
 } from "@/components/ui/dropdown-menu";
 import { DiffStat } from "@/components/diff-stat";
-import { useToast } from "@/contexts/toast-context";
 import { GIT_ACTION_ICONS } from "@/git/action-icons";
 import { actionsWithoutPrimary } from "@/git/policy";
 import { useGitActionRunner, useGitActions } from "@/git/use-actions";
-import { useBranchSwitcher } from "@/hooks/use-branch-switcher";
-import { useHostRuntimeClient, useHostRuntimeIsConnected, useHosts } from "@/runtime/host-runtime";
+import { useHosts } from "@/runtime/host-runtime";
+import { useSessionStore } from "@/stores/session-store";
+import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import type { Theme } from "@/styles/theme";
-import { useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { buildOpenProjectRoute } from "@/utils/host-routes";
 import { OpenTargetMenuItem, useWorkspaceOpenTargets } from "@/workspace/open-in-editor/button";
 import type { WorkspaceScriptActions } from "@/screens/workspace/scripts/use-workspace-script-actions";
 import type { GitAction } from "@/git/policy";
@@ -47,7 +50,8 @@ const icon = (Icon: typeof Laptop) => {
 const LEADING = {
   host: icon(Laptop),
   script: icon(Plus),
-  branch: icon(GitBranch),
+  project: icon(FolderOpen),
+  addProject: icon(FolderPlus),
   git: icon(GitPullRequest),
   changes: icon(FileDiff),
   agents: icon(History),
@@ -68,7 +72,6 @@ export interface WorkspacePanelProps {
   workspaceId: string;
   cwd: string;
   projectId: string | null;
-  branchName: string | null;
   isGitCheckout: boolean;
   diffStat: { additions: number; deletions: number } | null;
   scripts: readonly WorkspaceScriptItem[];
@@ -80,12 +83,13 @@ export interface WorkspacePanelProps {
 }
 
 export function WorkspacePanel(props: WorkspacePanelProps): ReactElement {
-  const { serverId, cwd, workspaceId, branchName, isGitCheckout, scripts, scriptActions } = props;
+  const { serverId, cwd, isGitCheckout, scripts, scriptActions } = props;
   const { onAddScript, diffStat } = props;
   const hostLabel = useHosts().find((host) => host.serverId === serverId)?.label ?? serverId;
   const open = useWorkspaceOpenTargets({ serverId, cwd, projectId: props.projectId });
   const { targets, effectivePreferredEditorId, handleSelectTarget, handleOpenTarget } = open;
   const { gitActions } = useGitActions({ serverId, cwd, icons: GIT_ACTION_ICONS });
+  const projects = useProjectChoices(serverId, props.projectId);
   const gitList = useMemo(
     () =>
       (gitActions.primary ? [gitActions.primary] : []).concat(actionsWithoutPrimary(gitActions)),
@@ -108,18 +112,20 @@ export function WorkspacePanel(props: WorkspacePanelProps): ReactElement {
         )),
       });
     }
-    if (branchName) {
+    if (projects.length > 0) {
       result.push({
-        id: "branch",
-        title: "Branch",
+        id: "projects",
+        title: "Switch project",
         content: (
-          <BranchPage
-            serverId={serverId}
-            workspaceId={workspaceId}
-            cwd={cwd}
-            branchName={branchName}
-            isGitCheckout={isGitCheckout}
-          />
+          <>
+            {projects.map((project) => (
+              <ProjectItem key={project.workspaceId} serverId={serverId} project={project} />
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem leading={LEADING.addProject} onSelect={openAddProject}>
+              Add project…
+            </DropdownMenuItem>
+          </>
         ),
       });
     }
@@ -152,11 +158,8 @@ export function WorkspacePanel(props: WorkspacePanelProps): ReactElement {
     targets,
     effectivePreferredEditorId,
     handleSelectTarget,
-    branchName,
+    projects,
     serverId,
-    workspaceId,
-    cwd,
-    isGitCheckout,
     gitList,
     scripts,
     scriptActions,
@@ -210,12 +213,16 @@ export function WorkspacePanel(props: WorkspacePanelProps): ReactElement {
             Add project script
           </DropdownMenuItem>
         )}
-        <DropdownMenuSeparator />
-        {branchName ? (
-          <DropdownMenuSubTrigger id="branch" leading={LEADING.branch}>
-            {branchName}
+        {projects.length > 0 ? (
+          <DropdownMenuSubTrigger id="projects" leading={LEADING.project}>
+            Switch project
           </DropdownMenuSubTrigger>
-        ) : null}
+        ) : (
+          <DropdownMenuItem leading={LEADING.addProject} onSelect={openAddProject}>
+            Add project…
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
         {gitList.length > 0 ? (
           <DropdownMenuSubTrigger id="git" leading={LEADING.git}>
             Commit, push & PR
@@ -296,70 +303,60 @@ function ScriptItem({
   );
 }
 
-function BranchItem({
-  id,
-  label,
-  selected,
-  onSelect,
-}: {
-  id: string;
-  label: string;
-  selected: boolean;
-  onSelect: (id: string) => void;
-}): ReactElement {
-  const handleSelect = useCallback(() => onSelect(id), [onSelect, id]);
-  return (
-    <DropdownMenuItem selected={selected} showSelectedCheck onSelect={handleSelect}>
-      {label}
-    </DropdownMenuItem>
-  );
+interface ProjectChoice {
+  workspaceId: string;
+  name: string;
+  path: string;
 }
 
-function BranchPage({
+/** The other projects on this host, each by the workspace in its own folder (or its latest). */
+function useProjectChoices(serverId: string, currentProjectId: string | null): ProjectChoice[] {
+  const workspaces = useSessionStore((state) => state.sessions[serverId]?.workspaces);
+  return useMemo(() => {
+    if (!workspaces) return [];
+    const byProject = new Map<string, { choice: ProjectChoice; atRoot: boolean; at: number }>();
+    for (const workspace of workspaces.values()) {
+      if (workspace.background || workspace.archivingAt) continue;
+      if (workspace.projectId === currentProjectId) continue;
+      const atRoot = workspace.workspaceDirectory === workspace.projectRootPath;
+      const at = workspace.lastUserMessageAt?.getTime() ?? workspace.createdAt?.getTime() ?? 0;
+      const existing = byProject.get(workspace.projectId);
+      if (existing && (existing.atRoot || (!atRoot && existing.at >= at))) continue;
+      byProject.set(workspace.projectId, {
+        atRoot,
+        at,
+        choice: {
+          workspaceId: workspace.id,
+          name: workspace.projectCustomName || workspace.projectDisplayName,
+          path: workspace.projectRootPath,
+        },
+      });
+    }
+    return [...byProject.values()]
+      .map((entry) => entry.choice)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [workspaces, currentProjectId]);
+}
+
+function openAddProject(): void {
+  router.push(buildOpenProjectRoute() as never);
+}
+
+function ProjectItem({
   serverId,
-  workspaceId,
-  cwd,
-  branchName,
-  isGitCheckout,
+  project,
 }: {
   serverId: string;
-  workspaceId: string;
-  cwd: string;
-  branchName: string;
-  isGitCheckout: boolean;
+  project: ProjectChoice;
 }): ReactElement {
-  const client = useHostRuntimeClient(serverId);
-  const isConnected = useHostRuntimeIsConnected(serverId);
-  const toast = useToast();
-  const queryClient = useQueryClient();
-  const { branchOptions, isLoadingBranches, handleBranchSelect, setIsOpen } = useBranchSwitcher({
-    client,
-    normalizedServerId: serverId,
-    normalizedWorkspaceId: workspaceId,
-    workspaceDirectory: cwd,
-    currentBranchName: branchName,
-    isGitCheckout,
-    isConnected,
-    toast,
-    queryClient,
-  });
-  // The hook loads branches only while its picker is open; this page is that picker.
-  useEffect(() => setIsOpen(true), [setIsOpen]);
-  if (isLoadingBranches && branchOptions.length === 0) {
-    return <DropdownMenuLabel>Loading…</DropdownMenuLabel>;
-  }
+  const handleSelect = useCallback(
+    () => navigateToWorkspace({ serverId, workspaceId: project.workspaceId }),
+    [serverId, project.workspaceId],
+  );
   return (
-    <>
-      {branchOptions.map((option) => (
-        <BranchItem
-          key={option.id}
-          id={option.id}
-          label={option.label}
-          selected={option.label === branchName}
-          onSelect={handleBranchSelect}
-        />
-      ))}
-    </>
+    <DropdownMenuItem leading={LEADING.project} description={project.path} onSelect={handleSelect}>
+      {project.name}
+    </DropdownMenuItem>
   );
 }
 

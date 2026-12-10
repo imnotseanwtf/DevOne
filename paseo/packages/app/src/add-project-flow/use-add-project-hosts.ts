@@ -4,6 +4,7 @@ import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import { useHosts, useHostRuntimeConnectionStatuses } from "@/runtime/host-runtime";
 import { useHostFeatureMap } from "@/runtime/host-features";
 import { orderHostsLocalFirst } from "@/types/host-connection";
+import { useEmbeddedHostCapabilities } from "@/embedded-bridge/host";
 import type { AddProjectHost } from "./model";
 
 /** Every host, whether it is online, and what each can do in Add project, the local host first. */
@@ -21,6 +22,8 @@ export function useAddProjectHosts(): AddProjectHost[] {
   // COMPAT(projectCreateDirectory): added in v0.1.108, remove gate after 2027-01-15.
   const createDirectoryByHost = useHostFeatureMap(hostIds, "projectCreateDirectory");
   const localServerId = useLocalDaemonServerId();
+  // DevOne: its desktop app shows a folder picker for the host it runs on.
+  const embeddedHost = useEmbeddedHostCapabilities();
 
   return useMemo<AddProjectHost[]>(() => {
     return orderHostsLocalFirst(hosts, localServerId).map((host) => {
@@ -32,7 +35,10 @@ export function useAddProjectHosts(): AddProjectHost[] {
         label: host.label,
         online: connectionStatuses.get(host.serverId) === "online",
         canAddProject,
-        canBrowse: canAddProject && getIsElectronRuntime() && localServerId === host.serverId,
+        canBrowse:
+          canAddProject &&
+          ((getIsElectronRuntime() && localServerId === host.serverId) ||
+            (embeddedHost?.pickDirectory === true && embeddedHost.serverId === host.serverId)),
         canCloneGithubRepositories: githubCloneByHost.get(host.serverId) === true,
         canSearchGithubRepositories: githubSearchByHost.get(host.serverId) === true,
         canCreateDirectory: createDirectoryByHost.get(host.serverId) === true,
@@ -41,6 +47,7 @@ export function useAddProjectHosts(): AddProjectHost[] {
   }, [
     connectionStatuses,
     createDirectoryByHost,
+    embeddedHost,
     githubCloneByHost,
     githubSearchByHost,
     hosts,

@@ -4,9 +4,15 @@ import { useState } from 'react';
 import { Icons } from '@/components/icons';
 import type { FabProject } from '@/components/layout/project-switcher-fab';
 import { Button } from '@/components/ui/button';
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar
+} from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { chatAge, chatsInRepositories, type PaseoChat } from '@/features/agents/bridge';
+import { useAttachedFolders } from '@/features/agents/attached-folders';
+import { chatAge, chatsInProject, type PaseoChat } from '@/features/agents/bridge';
 import { useAgentFrame } from '@/features/agents/components/agent-frame-provider';
 import { useT } from '@/i18n/client';
 
@@ -40,6 +46,30 @@ export function ChatList({
   const [showAll, setShowAll] = useState(false);
   const { bridge, status, onAgents } = useAgentFrame();
   const { listed, listTimedOut, connected, chats, activeKey } = bridge;
+  const attached = useAttachedFolders();
+  const folders = project ? (attached.all[project.id] ?? []) : [];
+  const sidebar = useSidebar();
+  // Collapsed to icons: each chat is its project's initial, its title on hover.
+  const collapsed = sidebar.state === 'collapsed' && !sidebar.isMobile;
+
+  if (collapsed) {
+    if (!listed) return null;
+    const list =
+      project && !showAll ? chatsInProject(chats, project.repositoryUrls, folders) : chats;
+    return (
+      <SidebarMenu className='gap-0.5'>
+        {list.map((chat) => (
+          <SidebarMenuItem key={chat.key}>
+            <CompactChatRow
+              chat={chat}
+              active={onAgents && chat.key === activeKey}
+              onClick={() => onOpen(chat.key)}
+            />
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    );
+  }
 
   if (!listed) {
     if (status === 'add-device' || status === 'down' || status === 'none') {
@@ -55,7 +85,7 @@ export function ChatList({
     );
   }
 
-  const own = project ? chatsInRepositories(chats, project.repositoryUrls) : chats;
+  const own = project ? chatsInProject(chats, project.repositoryUrls, folders) : chats;
   const others = chats.length - own.length;
   const renderRows = (list: readonly PaseoChat[]) => (
     <SidebarMenu className='gap-0.5'>
@@ -76,7 +106,9 @@ export function ChatList({
       {!connected && <Note>{t('agents.chatsNotConnected')}</Note>}
       {connected && chats.length === 0 && <Note>{t('agents.chatsEmpty')}</Note>}
       {project && chats.length > 0 && own.length === 0 && !showAll && (
-        <Note>{t('agents.chatsNoneInProject')}</Note>
+        <Note>
+          {t('agents.chatsNoneInProject')}. {t('agents.chatsAttachHint')}
+        </Note>
       )}
       {project && !showAll ? (
         renderRows(own)
@@ -84,9 +116,20 @@ export function ChatList({
         <div className='space-y-3'>
           {groupByProject(chats, project ? own : []).map((group) => (
             <section key={group.key} aria-label={group.name}>
-              <p className='text-muted-foreground px-2 pb-1 text-[11px] font-medium'>
-                {group.name}
-              </p>
+              <div className='text-muted-foreground flex items-center gap-1 px-2 pb-1 text-[11px] font-medium'>
+                <span className='min-w-0 flex-1 truncate' title={group.folder}>
+                  {group.name}
+                </span>
+                {project && group.folder && (
+                  <FolderAction
+                    project={project.name}
+                    group={group}
+                    attachedHere={folders.includes(group.folder)}
+                    onAttach={() => attached.attach(project.id, group.folder!)}
+                    onDetach={() => attached.detach(group.folder!)}
+                  />
+                )}
+              </div>
               {renderRows(group.chats)}
             </section>
           ))}
@@ -110,18 +153,65 @@ export function ChatList({
   );
 }
 
-/** Chats split by their Paseo project, the selected project's own chats first. */
-function groupByProject(chats: readonly PaseoChat[], own: readonly PaseoChat[]) {
+interface ChatGroup {
+  key: string;
+  name: string;
+  /** The Paseo project's folder, when Paseo reports it. */
+  folder?: string;
+  own: boolean;
+  chats: PaseoChat[];
+}
+
+/** Chats split by their Paseo project (by folder when known), the selected project's own first. */
+function groupByProject(chats: readonly PaseoChat[], own: readonly PaseoChat[]): ChatGroup[] {
   const ownKeys = new Set(own.map((chat) => chat.key));
-  const groups = new Map<string, PaseoChat[]>();
+  const groups = new Map<string, ChatGroup>();
   for (const chat of chats) {
     const name = chat.project.trim() || '·';
-    const key = ownKeys.has(chat.key) ? `0${name}` : `1${name}`;
-    groups.set(key, [...(groups.get(key) ?? []), chat]);
+    const isOwn = ownKeys.has(chat.key);
+    const key = `${isOwn ? 0 : 1}${chat.folder ?? name}`;
+    const group = groups.get(key) ?? { key, name, folder: chat.folder, own: isOwn, chats: [] };
+    group.chats.push(chat);
+    groups.set(key, group);
   }
-  return [...groups.entries()]
-    .sort(([a], [b]) => (a[0] === b[0] ? 0 : a < b ? -1 : 1))
-    .map(([key, list]) => ({ key, name: key.slice(1), chats: list }));
+  return [...groups.values()].toSorted((a, b) => Number(a.own === false) - Number(b.own === false));
+}
+
+/** Attach a Paseo project's folder to the selected DevOne project, or detach it again. */
+function FolderAction({
+  project,
+  group,
+  attachedHere,
+  onAttach,
+  onDetach
+}: {
+  project: string;
+  group: ChatGroup;
+  attachedHere: boolean;
+  onAttach: () => void;
+  onDetach: () => void;
+}) {
+  const t = useT();
+  // Chats matched by their Git remote stay without an action: there is nothing attached to undo.
+  if (group.own && !attachedHere) return null;
+  const detach = group.own && attachedHere;
+  return (
+    <Button
+      variant='ghost'
+      size='sm'
+      className='text-muted-foreground hover:text-foreground h-5 shrink-0 gap-1 px-1.5 text-[11px] font-normal'
+      aria-label={
+        detach
+          ? t('agents.detachFolder', { folder: group.name, project })
+          : t('agents.attachFolder', { project })
+      }
+      title={group.folder}
+      onClick={detach ? onDetach : onAttach}
+    >
+      {!detach && <Icons.link aria-hidden='true' className='size-3!' />}
+      {detach ? t('agents.detachFolderShort') : t('agents.attachFolderShort')}
+    </Button>
+  );
 }
 
 function Note({ children }: { children: React.ReactNode }) {
@@ -165,6 +255,54 @@ function ChatRow({
       <span className='text-muted-foreground flex items-center gap-1.5 text-[11.5px] font-normal'>
         <span className='min-w-0 flex-1 truncate font-mono'>{chat.branch}</span>
         <Provider name={chat.provider} />
+      </span>
+    </SidebarMenuButton>
+  );
+}
+
+/** One chat in the sidebar collapsed to icons. */
+function CompactChatRow({
+  chat,
+  active,
+  onClick
+}: {
+  chat: PaseoChat;
+  active: boolean;
+  onClick: () => void;
+}) {
+  const t = useT();
+  const project = chat.project.trim();
+  const title = chat.title || t('agents.newChat');
+  const state = {
+    'needs-input': {
+      color: 'var(--devone-warn, var(--foreground))',
+      label: t('agents.state.needsInput')
+    },
+    working: { color: 'var(--primary)', label: t('agents.state.working') },
+    done: { color: 'var(--devone-ok, var(--foreground))', label: t('agents.state.done') },
+    idle: null
+  }[chat.status];
+  const label = [project, title, state?.label].filter(Boolean).join(' · ');
+  return (
+    <SidebarMenuButton
+      isActive={active}
+      aria-current={active ? 'page' : undefined}
+      aria-label={label}
+      tooltip={label}
+      onClick={onClick}
+    >
+      <span
+        className='relative flex size-4 shrink-0 items-center justify-center rounded-[4px] text-[9px] font-semibold text-white'
+        style={{ background: chipColor(project || chat.key) }}
+        aria-hidden='true'
+      >
+        {project.slice(0, 1).toUpperCase() || '·'}
+        {state && (
+          <span
+            className={`ring-sidebar absolute -top-1 -right-1 size-2 rounded-full ring-2 ${chat.status === 'working' ? 'motion-safe:animate-pulse' : ''}`}
+            style={{ background: state.color }}
+          />
+        )}
       </span>
     </SidebarMenuButton>
   );

@@ -58,6 +58,12 @@ export const fil: MessageShape<typeof en> = {
     chatsNoneInProject: 'Walang chat para sa proyektong ito',
     chatsShowAll: 'Ipakita ang lahat ng chat (+{count})',
     chatsShowProject: '{project} lang ang ipakita',
+    chatsAttachHint:
+      'Ipakita ang lahat ng chat, saka pindutin ang Ikabit sa isang folder para maidagdag dito ang mga chat nito.',
+    attachFolder: 'Ikabit sa {project}',
+    attachFolderShort: 'Ikabit',
+    detachFolder: 'Tanggalin ang {folder} sa {project}',
+    detachFolderShort: 'Tanggalin',
     remoteHint:
       'Kontrolin ang mga agent sa computer na ito mula sa DevOne sa web. Bubuksan nito ang pairing link at password.',
     chatsUnavailable: 'Hindi ma-lista ang mga chat',

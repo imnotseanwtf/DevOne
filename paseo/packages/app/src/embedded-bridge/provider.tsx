@@ -37,6 +37,7 @@ import {
   OPEN_USAGE,
   frameStateMessage,
   isAllowedOrigin,
+  newChatFolder,
   newChatRepositoryKeys,
   parseAllowedParents,
   parseParentMessage,
@@ -44,6 +45,7 @@ import {
 } from "./protocol";
 import { agentToChat, parseChatKey, workspaceRepositoryKey } from "./build-chats";
 import { useEmbeddedAppearance } from "./appearance";
+import { receiveEmbeddedHostResponse, setEmbeddedHostSender, useEmbeddedHost } from "./host";
 import { reportToUsage } from "./build-usage";
 import { activeChatKey } from "./routes";
 import type { BridgeChat, BridgeUsage } from "./protocol";
@@ -114,6 +116,18 @@ function newChatInRepository(keys: readonly string[]) {
     for (const workspace of session.workspaces.values()) {
       const key = workspaceRepositoryKey(workspace);
       if (key && wanted.has(key)) {
+        return buildNewWorkspaceRoute({ serverId, projectId: workspace.projectId });
+      }
+    }
+  }
+  return buildNewWorkspaceRoute();
+}
+
+/** The new-chat page for the Paseo project whose folder is `folder`. */
+function newChatInFolder(folder: string) {
+  for (const [serverId, session] of Object.entries(useSessionStore.getState().sessions)) {
+    for (const workspace of session.workspaces.values()) {
+      if (workspace.projectRootPath === folder) {
         return buildNewWorkspaceRoute({ serverId, projectId: workspace.projectId });
       }
     }
@@ -218,6 +232,11 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
       router.push(routes[target]!() as never);
       return;
     }
+    const folder = newChatFolder(target);
+    if (folder) {
+      router.push(newChatInFolder(folder) as never);
+      return;
+    }
     const repositoryKeys = newChatRepositoryKeys(target);
     if (repositoryKeys) {
       router.push(newChatInRepository(repositoryKeys) as never);
@@ -253,7 +272,9 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
       const message = parseParentMessage(event.data, event.origin, allowedParents);
       if (!message) return;
       if (message.type === "hello") {
-        parentOriginRef.current = event.origin;
+        const origin = event.origin;
+        parentOriginRef.current = origin;
+        setEmbeddedHostSender((request) => window.parent.postMessage(request, origin));
         setState({ embedded: true, parentOrigin: event.origin });
         postToParent(frameStateMessage(stateRef.current), event.origin);
         return;
@@ -264,10 +285,21 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
         useEmbeddedAppearance.getState().setAppearance(message.appearance);
         return;
       }
+      if (message.type === "capabilities") {
+        useEmbeddedHost.getState().setCapabilities(message.capabilities);
+        return;
+      }
+      if (message.type === "response") {
+        receiveEmbeddedHostResponse(message);
+        return;
+      }
       handleOpen(message.target);
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      setEmbeddedHostSender(null);
+    };
   }, [allowedParents, handleOpen, postToParent]);
 
   // Republish on change.

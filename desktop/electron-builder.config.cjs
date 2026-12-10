@@ -18,6 +18,7 @@ module.exports = {
     'theme-plugin/**',
     'server-url.js',
     'updater.js',
+    'editors.js',
     'sign-in.js',
     'settings-preload.js',
     'remote-preload.js',

@@ -16,6 +16,7 @@ import { useToast } from "@/contexts/toast-context";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
 import { useCheckoutPrStatusQuery } from "@/git/use-pr-status-query";
 import { useIsLocalDaemon } from "@/hooks/use-is-local-daemon";
+import { useIsEmbeddedLocalHost } from "@/embedded-bridge/host";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { resolvePreferredEditorId, usePreferredEditor } from "@/hooks/use-preferred-editor";
 import { openExternalUrl } from "@/utils/open-external-url";
@@ -91,7 +92,9 @@ export function useWorkspaceOpenTargets({
   const { t } = useTranslation();
   const toast = useToast();
   const isConnected = useHostRuntimeIsConnected(serverId);
-  const isLocalDaemon = useIsLocalDaemon(serverId);
+  // DevOne: the host DevOne's desktop app runs on is this computer too.
+  const isEmbeddedLocal = useIsEmbeddedLocalHost(serverId);
+  const isLocalDaemon = useIsLocalDaemon(serverId) || isEmbeddedLocal;
   const { preferredEditorId, updatePreferredEditor } = usePreferredEditor({ serverId, projectId });
   const { targets: desktopOpenTargets, isAvailable: isDesktopOpenAvailable } =
     useDesktopOpenTargets({

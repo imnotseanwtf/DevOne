@@ -20,6 +20,8 @@ export const PASEO_SOURCE = 'paseo';
 
 /** Targets for `open` that are not a chat key. */
 export const PASEO_OPEN_NEW = 'new';
+/** `new-folder:<path>`: a new chat in the Paseo project whose folder is `path`. */
+export const PASEO_OPEN_NEW_IN_FOLDER = 'new-folder';
 export const PASEO_OPEN_ADD_PROJECT = 'add-project';
 export const PASEO_OPEN_SCHEDULES = 'schedules';
 export const PASEO_OPEN_SETTINGS = 'settings';
@@ -46,6 +48,8 @@ export interface PaseoChat {
   provider: string;
   /** Paseo's key for the chat's Git remote, `remote:host/owner/repo`; absent without one. */
   repo?: string;
+  /** The Paseo project's folder on its computer; DevOne projects can attach it. */
+  folder?: string;
   status: PaseoChatStatus;
   /** ISO 8601 timestamp. */
   updatedAt: string;
@@ -126,7 +130,81 @@ export interface DevOneAppearanceMessage {
   appearance: PaseoAppearance;
 }
 
-export type DevOneToPaseoMessage = DevOneHelloMessage | DevOneOpenMessage | DevOneAppearanceMessage;
+/** What the desktop app can do for Paseo, for workspaces on host `serverId` (this computer). */
+export interface PaseoHostCapabilities {
+  serverId: string;
+  editors: boolean;
+  pickDirectory: boolean;
+}
+
+export interface DevOneCapabilitiesMessage {
+  source: typeof DEVONE_SOURCE;
+  type: 'capabilities';
+  capabilities: PaseoHostCapabilities | null;
+}
+
+export interface DevOneResponseMessage {
+  source: typeof DEVONE_SOURCE;
+  type: 'response';
+  id: string;
+  ok: boolean;
+  result?: unknown;
+  error?: string;
+}
+
+export type DevOneToPaseoMessage =
+  | DevOneHelloMessage
+  | DevOneOpenMessage
+  | DevOneAppearanceMessage
+  | DevOneCapabilitiesMessage
+  | DevOneResponseMessage;
+
+export const PASEO_HOST_METHODS = ['editors.list', 'editors.open', 'pick-directory'] as const;
+export type PaseoHostMethod = (typeof PASEO_HOST_METHODS)[number];
+
+/** Paseo asking the desktop app to list editors, open one, or show a folder picker. */
+export interface PaseoRequestMessage {
+  source: typeof PASEO_SOURCE;
+  type: 'request';
+  id: string;
+  method: PaseoHostMethod;
+  params: unknown;
+}
+
+export function capabilitiesMessage(
+  capabilities: PaseoHostCapabilities | null
+): DevOneCapabilitiesMessage {
+  return { source: DEVONE_SOURCE, type: 'capabilities', capabilities };
+}
+
+export function responseMessage(
+  id: string,
+  outcome: { ok: true; result: unknown } | { ok: false; error: string }
+): DevOneResponseMessage {
+  return { source: DEVONE_SOURCE, type: 'response', id, ...outcome };
+}
+
+/** Validate a `request` from the frame (same checks as {@link parseFrameMessage}). */
+export function parseFrameRequest(
+  event: FrameMessageEvent,
+  frame: FrameIdentity
+): PaseoRequestMessage | null {
+  if (!isFromFrame(event, frame)) return null;
+  const data = event.data;
+  if (typeof data !== 'object' || data === null) return null;
+  const message = data as Record<string, unknown>;
+  if (message.source !== PASEO_SOURCE || message.type !== 'request') return null;
+  if (!isNonEmptyString(message.id, 64)) return null;
+  const method = message.method;
+  if (!PASEO_HOST_METHODS.some((known) => known === method)) return null;
+  return {
+    source: PASEO_SOURCE,
+    type: 'request',
+    id: message.id,
+    method: method as PaseoHostMethod,
+    params: message.params
+  };
+}
 
 /** `{ source: 'devone', type: 'appearance', appearance }`. */
 export function appearanceMessage(appearance: PaseoAppearance): DevOneAppearanceMessage {
@@ -173,9 +251,24 @@ export function repositoryKey(value: string): string | null {
 }
 
 /** A new chat in the project's repository when it has one, else a plain new chat. */
-export function newChatTarget(webUrls: readonly string[]): string {
+export function newChatTarget(webUrls: readonly string[], folders: readonly string[] = []): string {
+  // A folder attached by hand is the person's own choice, so it goes first.
+  if (folders[0]) return `${PASEO_OPEN_NEW_IN_FOLDER}:${folders[0]}`;
   const keys = [...new Set(webUrls.map(repositoryKey).filter(Boolean))];
   return keys.length > 0 ? `${PASEO_OPEN_NEW}:${keys.join(' ')}` : PASEO_OPEN_NEW;
+}
+
+/** A project's chats: those in one of its repositories or in a folder attached to it. */
+export function chatsInProject(
+  chats: readonly PaseoChat[],
+  webUrls: readonly string[],
+  folders: readonly string[]
+): PaseoChat[] {
+  const inRepository = new Set(chatsInRepositories(chats, webUrls).map((chat) => chat.key));
+  const attached = new Set(folders);
+  return chats.filter(
+    (chat) => inRepository.has(chat.key) || (chat.folder !== undefined && attached.has(chat.folder))
+  );
 }
 
 /** The chats working in one of a project's repositories. */
@@ -259,13 +352,17 @@ export function parseFrameMessage(
   event: FrameMessageEvent,
   frame: FrameIdentity
 ): PaseoStateMessage | null {
-  if (event == null || frame == null) return null;
-  // The message must come from the frame itself, from the frame's exact origin.
-  if (event.source == null || event.source !== frame.source) return null;
-  const frameOrigin = normalizeOrigin(frame.origin);
-  if (!frameOrigin) return null;
-  if (normalizeOrigin(event.origin) !== frameOrigin) return null;
+  if (!isFromFrame(event, frame)) return null;
   return parsePaseoStateMessage(event.data);
+}
+
+/** The message comes from the frame itself, from the frame's exact origin. */
+function isFromFrame(event: FrameMessageEvent, frame: FrameIdentity): boolean {
+  if (event == null || frame == null) return false;
+  if (event.source == null || event.source !== frame.source) return false;
+  const frameOrigin = normalizeOrigin(frame.origin);
+  if (!frameOrigin) return false;
+  return normalizeOrigin(event.origin) === frameOrigin;
 }
 
 /** Validate a `PaseoStateMessage` payload. Returns null; never throws. */
@@ -361,6 +458,7 @@ export function isPaseoChat(value: unknown): value is PaseoChat {
     isString(chat.branch) &&
     isString(chat.provider) &&
     (chat.repo === undefined || isString(chat.repo)) &&
+    (chat.folder === undefined || isNonEmptyString(chat.folder, 4096)) &&
     typeof chat.status === 'string' &&
     (PASEO_CHAT_STATUSES as readonly string[]).includes(chat.status) &&
     isIsoTimestamp(chat.updatedAt)

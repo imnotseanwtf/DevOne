@@ -33,3 +33,14 @@ if (location.protocol === 'http:' || location.protocol === 'https:') {
     }
   });
 }
+
+// Paseo on the Agents page opens folders in editors and picks folders through the DevOne page
+// (main.js checks the page, editors.js checks the request).
+if (location.protocol === 'http:' || location.protocol === 'https:') {
+  contextBridge.exposeInMainWorld('devoneHost', {
+    capabilities: () => ipcRenderer.invoke('host:capabilities'),
+    listEditors: () => ipcRenderer.invoke('host:editors'),
+    openEditor: (input) => ipcRenderer.invoke('host:open-editor', input),
+    pickDirectory: () => ipcRenderer.invoke('host:pick-directory')
+  });
+}

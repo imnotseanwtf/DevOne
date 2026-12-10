@@ -11,6 +11,8 @@ export const PARENT_SOURCE = "devone";
 export const FRAME_SOURCE = "paseo";
 
 export const OPEN_NEW = "new";
+/** `new-folder:<path>`: a new chat in the project whose folder is `path`. */
+export const OPEN_NEW_IN_FOLDER = "new-folder";
 export const OPEN_ADD_PROJECT = "add-project";
 export const OPEN_SCHEDULES = "schedules";
 export const OPEN_SETTINGS = "settings";
@@ -39,6 +41,8 @@ export interface BridgeChat {
   provider: string;
   /** `remote:host/owner/repo`, only for a chat in a repository with a Git remote. */
   repo?: string;
+  /** The project's folder on its host, for DevOne to attach to one of its projects. */
+  folder?: string;
   status: ChatStatus;
   /** ISO 8601. */
   updatedAt: string;
@@ -116,7 +120,46 @@ export interface ParentAppearanceMessage {
   appearance: BridgeAppearance;
 }
 
-export type ParentMessage = ParentHelloMessage | ParentOpenMessage | ParentAppearanceMessage;
+/** What DevOne's desktop app does for workspaces on host `serverId`, the computer it runs on. */
+export interface BridgeHostCapabilities {
+  serverId: string;
+  editors: boolean;
+  pickDirectory: boolean;
+}
+
+export interface ParentCapabilitiesMessage {
+  source: typeof PARENT_SOURCE;
+  type: "capabilities";
+  capabilities: BridgeHostCapabilities | null;
+}
+
+export interface ParentResponseMessage {
+  source: typeof PARENT_SOURCE;
+  type: "response";
+  id: string;
+  ok: boolean;
+  result: unknown;
+  error: string | null;
+}
+
+export type ParentMessage =
+  | ParentHelloMessage
+  | ParentOpenMessage
+  | ParentAppearanceMessage
+  | ParentCapabilitiesMessage
+  | ParentResponseMessage;
+
+export const HOST_METHODS = ["editors.list", "editors.open", "pick-directory"] as const;
+export type HostMethod = (typeof HOST_METHODS)[number];
+
+/** A request to DevOne's desktop app; answered by a `response` with the same id. */
+export interface FrameRequestMessage {
+  source: typeof FRAME_SOURCE;
+  type: "request";
+  id: string;
+  method: HostMethod;
+  params: unknown;
+}
 
 export const MAX_FONT_FACES = 48;
 const COLOR_KEYS = [
@@ -199,6 +242,14 @@ export function parseParentMessage(
     const appearance = parseAppearance(message.appearance, origin);
     return appearance ? { source: PARENT_SOURCE, type: "appearance", appearance } : null;
   }
+  if (message.type === "capabilities") {
+    if (message.capabilities === null) {
+      return { source: PARENT_SOURCE, type: "capabilities", capabilities: null };
+    }
+    const capabilities = parseCapabilities(message.capabilities);
+    return capabilities ? { source: PARENT_SOURCE, type: "capabilities", capabilities } : null;
+  }
+  if (message.type === "response") return parseResponse(message);
   if (message.type === "open") {
     if (typeof message.target !== "string" || message.target.trim().length === 0) return null;
     if (message.target.length > 2048) return null;
@@ -290,6 +341,13 @@ export function newChatRepositoryKeys(target: string): string[] | null {
     .filter(Boolean);
 }
 
+/** The folder of a `new-folder:<path>` target, or null for any other target. */
+export function newChatFolder(target: string): string | null {
+  if (!target.startsWith(`${OPEN_NEW_IN_FOLDER}:`)) return null;
+  const folder = target.slice(OPEN_NEW_IN_FOLDER.length + 1).trim();
+  return folder.length > 0 ? folder : null;
+}
+
 export function isOpenTarget(target: string): boolean {
   return typeof target === "string" && target.trim().length > 0;
 }
@@ -309,4 +367,38 @@ export function frameStateMessage(input: {
   };
   if (input.usage) message.usage = input.usage.slice(0, MAX_USAGE);
   return message;
+}
+
+function parseResponse(message: Record<string, unknown>): ParentResponseMessage | null {
+  if (typeof message.id !== "string" || message.id.length === 0 || message.id.length > 64) {
+    return null;
+  }
+  if (typeof message.ok !== "boolean") return null;
+  return {
+    source: PARENT_SOURCE,
+    type: "response",
+    id: message.id,
+    ok: message.ok,
+    result: message.result,
+    error: typeof message.error === "string" ? message.error.slice(0, 500) : null,
+  };
+}
+
+function parseCapabilities(data: unknown): BridgeHostCapabilities | null {
+  if (typeof data !== "object" || data === null) return null;
+  const input = data as Record<string, unknown>;
+  const serverId = input.serverId;
+  if (typeof serverId !== "string" || serverId.trim().length === 0 || serverId.length > 200) {
+    return null;
+  }
+  if (typeof input.editors !== "boolean" || typeof input.pickDirectory !== "boolean") return null;
+  return { serverId: serverId.trim(), editors: input.editors, pickDirectory: input.pickDirectory };
+}
+
+export function frameRequestMessage(
+  id: string,
+  method: HostMethod,
+  params: unknown,
+): FrameRequestMessage {
+  return { source: FRAME_SOURCE, type: "request", id, method, params };
 }

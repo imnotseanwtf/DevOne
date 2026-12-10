@@ -3,10 +3,11 @@
 import { useKBar } from 'kbar';
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Icons } from '@/components/icons';
 import { DesktopUpdateButton } from '@/components/layout/desktop-update-button';
 import { ProjectSwitcherMenu, type FabProject } from '@/components/layout/project-switcher-fab';
+import { SectionToggle, useSectionOpen } from '@/components/layout/sidebar-section';
 import { UserMenu } from '@/components/layout/user-menu';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,7 +15,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -22,7 +22,9 @@ import {
   SidebarRail,
   useSidebar
 } from '@/components/ui/sidebar';
+import { useAttachedFolders } from '@/features/agents/attached-folders';
 import {
+  chatsInProject,
   PASEO_OPEN_ADD_PROJECT,
   newChatTarget,
   PASEO_OPEN_SCHEDULES,
@@ -34,6 +36,7 @@ import { ChatList } from '@/features/agents/components/chat-list';
 import { useSelectedProject } from '@/features/projects/use-selected-project';
 import { useProjectPages } from '@/hooks/use-project-pages';
 import { useT } from '@/i18n/client';
+import { cn } from '@/lib/utils';
 
 export default function AppSidebar({
   projects,
@@ -56,6 +59,25 @@ export default function AppSidebar({
     typeof params.projectId === 'string' ? decodeURIComponent(params.projectId) : null;
   const selectedId = useSelectedProject(routeProjectId);
   const selected = projects.find((project) => project.id === selectedId) ?? null;
+  const [projectOpen, toggleProject] = useSectionOpen('project');
+  const attachedFolders = useAttachedFolders().all;
+  const selectedFolders = selected ? (attachedFolders[selected.id] ?? []) : [];
+  const ownChats = selected
+    ? chatsInProject(frame.bridge.chats, selected.repositoryUrls, selectedFolders)
+    : [];
+
+  // Choosing another DevOne project on the Agents page opens that project's latest chat, unless
+  // the open chat already belongs to it.
+  const shownProject = useRef(selected?.id ?? null);
+  const latestOwnChat = ownChats[0]?.key ?? null;
+  const ownsActiveChat = ownChats.some((chat) => chat.key === frame.bridge.activeKey);
+  useEffect(() => {
+    const id = selected?.id ?? null;
+    if (shownProject.current === id) return;
+    shownProject.current = id;
+    if (!frame.onAgents || !frame.bridge.listed || !latestOwnChat || ownsActiveChat) return;
+    frame.goOpen(latestOwnChat);
+  }, [selected?.id, frame, latestOwnChat, ownsActiveChat]);
 
   // On a narrow window the sidebar is a sheet: close it once the person has gone somewhere.
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
@@ -94,7 +116,9 @@ export default function AppSidebar({
               </IconAction>
               <IconAction
                 label={t('agents.newChat')}
-                onClick={() => openInPaseo(newChatTarget(selected?.repositoryUrls ?? []))}
+                onClick={() =>
+                  openInPaseo(newChatTarget(selected?.repositoryUrls ?? [], selectedFolders))
+                }
               >
                 <Icons.edit aria-hidden='true' />
               </IconAction>
@@ -122,49 +146,65 @@ export default function AppSidebar({
 
       <SidebarContent className='overflow-hidden'>
         {frame.agentsAvailable && (
-          <SidebarGroup className='no-scrollbar min-h-24 flex-1 overflow-y-auto py-0 group-data-[collapsible=icon]:invisible'>
+          <SidebarGroup className='no-scrollbar min-h-24 flex-1 overflow-y-auto py-0'>
             {/* Keyed so that Show all ends when another project is chosen. */}
             <ChatList key={selected?.id ?? ''} project={selected} onOpen={openInPaseo} />
           </SidebarGroup>
         )}
 
         {/* The current project's DevOne pages. */}
-        <SidebarGroup className='border-sidebar-border min-h-24 overflow-y-auto border-t group-data-[collapsible=icon]:shrink-0'>
-          <SidebarGroupLabel>{t('agents.projectGrid')}</SidebarGroupLabel>
-          <ProjectSwitcherMenu projects={projects} selectedId={selected?.id} />
-          <SidebarMenu className='grid grid-cols-2 gap-0.5 group-data-[collapsible=icon]:grid-cols-1'>
-            {pages.map((page) => {
-              const Icon = page.icon ? Icons[page.icon] : Icons.logo;
-              const { href, title } = page;
-              // On the Agents page a DevOne page opens beside the chat; a modified click or the
-              // tab's "Open as full page" still goes there.
-              const beside = frame.onAgents && frame.status === 'ready' && page.url !== '/agents';
-              return (
-                <SidebarMenuItem key={page.url}>
-                  <SidebarMenuButton
-                    render={
-                      <Link
-                        href={href}
-                        aria-label={title}
-                        onClick={(event) => {
-                          if (!beside || event.metaKey || event.ctrlKey || event.shiftKey) return;
-                          event.preventDefault();
-                          setOpenMobile(false);
-                          frame.panel.open(href);
-                        }}
-                      />
-                    }
-                    tooltip={beside ? t('agents.panel.openBeside', { title }) : title}
-                    isActive={beside ? frame.panel.activeHref === href : page.isActive}
-                    className='text-muted-foreground gap-1.5 px-1.5 text-[12.5px]'
-                  >
-                    <Icon aria-hidden='true' />
-                    <span>{title}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              );
-            })}
-          </SidebarMenu>
+        <SidebarGroup
+          className={cn(
+            'border-sidebar-border overflow-y-auto border-t group-data-[collapsible=icon]:shrink-0',
+            projectOpen ? 'min-h-24' : 'shrink-0 group-data-[collapsible=icon]:min-h-24'
+          )}
+        >
+          <SectionToggle
+            open={projectOpen}
+            onToggle={toggleProject}
+            controls='sidebar-project'
+            label={t('agents.projectGrid')}
+            detail={selected?.name}
+          />
+          <div
+            id='sidebar-project'
+            className={cn(!projectOpen && 'hidden group-data-[collapsible=icon]:block')}
+          >
+            <ProjectSwitcherMenu projects={projects} selectedId={selected?.id} />
+            <SidebarMenu className='grid grid-cols-2 gap-0.5 group-data-[collapsible=icon]:grid-cols-1'>
+              {pages.map((page) => {
+                const Icon = page.icon ? Icons[page.icon] : Icons.logo;
+                const { href, title } = page;
+                // On the Agents page a DevOne page opens beside the chat; a modified click or the
+                // tab's "Open as full page" still goes there.
+                const beside = frame.onAgents && frame.status === 'ready' && page.url !== '/agents';
+                return (
+                  <SidebarMenuItem key={page.url}>
+                    <SidebarMenuButton
+                      render={
+                        <Link
+                          href={href}
+                          aria-label={title}
+                          onClick={(event) => {
+                            if (!beside || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                            event.preventDefault();
+                            setOpenMobile(false);
+                            frame.panel.open(href);
+                          }}
+                        />
+                      }
+                      tooltip={beside ? t('agents.panel.openBeside', { title }) : title}
+                      isActive={beside ? frame.panel.activeHref === href : page.isActive}
+                      className='text-muted-foreground gap-1.5 px-1.5 text-[12.5px]'
+                    >
+                      <Icon aria-hidden='true' />
+                      <span>{title}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </div>
         </SidebarGroup>
       </SidebarContent>
 

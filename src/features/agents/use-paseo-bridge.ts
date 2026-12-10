@@ -7,10 +7,12 @@ import {
   helloMessage,
   openMessage,
   parseFrameMessage,
+  parseFrameRequest,
   type PaseoChat,
   type PaseoOpenTarget,
   type PaseoUsage
 } from '@/features/agents/bridge';
+import { answerRequest, sendCapabilities } from '@/features/agents/paseo-host';
 
 export interface PaseoBridge {
   /** Whether the frame has sent us a valid `state` message. */
@@ -78,10 +80,21 @@ export function usePaseoBridge(
       answered = false;
       hello();
     };
+    const post = (message: unknown) => frame.contentWindow?.postMessage(message, origin);
     const onMessage = (event: MessageEvent) => {
-      const message = parseFrameMessage(event, { origin, source: frame.contentWindow });
+      const identity = { origin, source: frame.contentWindow };
+      const request = parseFrameRequest(event, identity);
+      if (request) {
+        if (answered) void answerRequest(request, post);
+        return;
+      }
+      const message = parseFrameMessage(event, identity);
       if (!message) return;
-      if (!answered) sendAppearance(true);
+      if (!answered) {
+        sendAppearance(true);
+        // In the desktop app: Paseo's "Open in" editors and Add project's Browse button.
+        void sendCapabilities(post);
+      }
       answered = true;
       const { connected, chats, usage, activeKey } = message;
       setState({ listed: true, listTimedOut: false, connected, chats, usage, activeKey });

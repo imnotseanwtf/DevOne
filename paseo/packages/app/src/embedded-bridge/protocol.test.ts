@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  newChatFolder,
   newChatRepositoryKeys,
   FRAME_SOURCE,
   MAX_CHATS,
@@ -242,5 +243,81 @@ describe("newChatRepositoryKeys", () => {
     ]);
     expect(newChatRepositoryKeys("new")).toBeNull();
     expect(newChatRepositoryKeys("schedules")).toBeNull();
+  });
+});
+
+describe("desktop host messages", () => {
+  const allowed = ["https://devone.example.com"];
+  const origin = "https://devone.example.com";
+
+  it("accepts capabilities, and null when the app offers nothing", () => {
+    const capabilities = { serverId: " srv_1 ", editors: true, pickDirectory: false };
+    expect(
+      parseParentMessage(
+        { source: PARENT_SOURCE, type: "capabilities", capabilities },
+        origin,
+        allowed,
+      ),
+    ).toEqual({
+      source: PARENT_SOURCE,
+      type: "capabilities",
+      capabilities: { serverId: "srv_1", editors: true, pickDirectory: false },
+    });
+    expect(
+      parseParentMessage(
+        { source: PARENT_SOURCE, type: "capabilities", capabilities: null },
+        origin,
+        allowed,
+      ),
+    ).toEqual({ source: PARENT_SOURCE, type: "capabilities", capabilities: null });
+  });
+
+  it("rejects malformed capabilities and responses, and other origins", () => {
+    const bad = [
+      { type: "capabilities", capabilities: { serverId: "", editors: true, pickDirectory: true } },
+      {
+        type: "capabilities",
+        capabilities: { serverId: "s", editors: "yes", pickDirectory: true },
+      },
+      { type: "response", id: "", ok: true },
+      { type: "response", id: "x".repeat(65), ok: true },
+      { type: "response", id: "1", ok: "true" },
+    ];
+    for (const message of bad) {
+      expect(parseParentMessage({ source: PARENT_SOURCE, ...message }, origin, allowed)).toBeNull();
+    }
+    expect(
+      parseParentMessage(
+        { source: PARENT_SOURCE, type: "response", id: "1", ok: true },
+        "https://evil.example.com",
+        allowed,
+      ),
+    ).toBeNull();
+  });
+
+  it("accepts a response and caps its error", () => {
+    expect(
+      parseParentMessage(
+        { source: PARENT_SOURCE, type: "response", id: "1", ok: false, error: "e".repeat(900) },
+        origin,
+        allowed,
+      ),
+    ).toEqual({
+      source: PARENT_SOURCE,
+      type: "response",
+      id: "1",
+      ok: false,
+      result: undefined,
+      error: "e".repeat(500),
+    });
+  });
+});
+
+describe("newChatFolder", () => {
+  it("reads the folder of a new-chat-in-folder target", () => {
+    expect(newChatFolder("new-folder:/work/my shop")).toBe("/work/my shop");
+    expect(newChatFolder("new-folder:  ")).toBeNull();
+    expect(newChatFolder("new:github.com/acme/shop")).toBeNull();
+    expect(newChatFolder("new")).toBeNull();
   });
 });

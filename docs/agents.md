@@ -15,6 +15,15 @@ its Git remote; **Show all chats** lists the rest), with new chat, add project a
 **Chat history** are in the account menu. Paseo's page stays loaded behind the other DevOne pages
 and hides its own sidebar.
 
+A Paseo project whose Git remote isn't one of the DevOne project's repositories can be attached by
+hand: in **Show all chats**, press **Attach** beside its folder. Its chats then show with the DevOne
+project's, and new chat starts in that folder. **Detach** undoes it. A folder belongs to one DevOne
+project at a time, and attachments are kept in this browser
+(`src/features/agents/attached-folders.ts`), since a folder is a path on one computer.
+
+On the Agents page, choosing another DevOne project stays on the page: the sidebar lists that
+project's chats and Paseo opens its latest one, unless the open chat already belongs to it.
+
 **Usage**, at the bottom of the sidebar, shows each agent login Paseo can read (Claude, Codex and
 the others under Paseo's Settings, Usage): the account it is signed in as, its plan, and how much of
 its first two limits (for Claude, Session and Weekly) is used. A limit turns red at 90%. Hovering a
@@ -28,6 +37,22 @@ its own colours and font files (`src/features/agents/appearance.ts`) and sends t
 Paseo builds its theme from them the way it does for a theme plugin, and loads the font files from
 DevOne (`next.config.ts` lets it). Paseo's **Settings → Appearance** then says the theme and fonts
 follow DevOne; its font sizes still apply.
+
+### The workspace header
+
+Beside a chat, the header shows its branch and one menu. Press the branch to search the branches
+and switch. The menu opens the folder in an editor, runs project scripts, commits, pushes and opens
+pull requests, shows changes and previous agents, and **Switch project** moves to another project's
+folder (**Add project…** adds one).
+
+In the desktop app, **Open in** lists the editors on this computer (VS Code, Cursor, Windsurf,
+VSCodium, Zed, Sublime Text, JetBrains IDEs), a terminal and the file manager, and Add project's
+**Browse** shows the system folder picker. The desktop app finds them (`desktop/editors.js`):
+programs on `PATH`, Flatpak and Snap exports, and app bundles on macOS, with icons from their
+desktop entries. Paseo asks DevOne's page over the bridge, and the page asks the app
+(`src/features/agents/paseo-host.ts`). The app only starts programs it found, with the folder as a
+plain argument, and only for the built-in Paseo, whose folders are on this computer. In a browser
+the menu offers only the Git host's web page.
 
 ### Pages beside the chat
 
@@ -43,9 +68,11 @@ without DevOne's sidebar and header, never starts its own agents, and follows th
 around it.
 
 The two pages talk with `postMessage` (`src/features/agents/bridge.ts`). DevOne never receives
-Paseo's password; it receives each chat's title, project, Git remote, branch, agent, state and time,
+Paseo's password; it receives each chat's title, project, project folder, Git remote, branch, agent,
+state and time,
 and each login's source, account name, plan and limits. DevOne sends Paseo its colours, fonts and
-font file addresses. Paseo
+font file addresses, and in the desktop app answers its requests to list or open editors and pick a
+folder. Paseo
 answers only the page that frames it, and only from an allowed address: the desktop app tells its
 built-in Paseo, and a hosted web page lists the address in `devone.json`, made from
 `DEVONE_APP_URL`. Opened directly, or framed by anyone else, Paseo sends nothing. A computer or web

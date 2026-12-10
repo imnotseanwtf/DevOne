@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/contexts/toast-context";
 import { useIsLocalDaemon } from "@/hooks/use-is-local-daemon";
+import { useIsEmbeddedLocalHost } from "@/embedded-bridge/host";
 import { resolvePreferredEditorId, usePreferredEditor } from "@/hooks/use-preferred-editor";
 import { openDesktopTarget, useDesktopOpenTargets } from "@/workspace/desktop-open-targets";
 import { planWorkspaceOpenTargets } from "@/workspace/open-in-editor/planner";
@@ -24,7 +25,9 @@ export function useOpenDirectoryInEditor({
 }: UseOpenDirectoryInEditorInput): OpenDirectoryInEditorAction | null {
   const { t } = useTranslation();
   const toast = useToast();
-  const isLocalExecution = useIsLocalDaemon(serverId);
+  // DevOne: the host DevOne's desktop app runs on is this computer too.
+  const isEmbeddedLocal = useIsEmbeddedLocalHost(serverId);
+  const isLocalExecution = useIsLocalDaemon(serverId) || isEmbeddedLocal;
   const { preferredEditorId } = usePreferredEditor({ serverId, projectId });
   const { targets, isAvailable } = useDesktopOpenTargets({ isLocalExecution });
   const editorTargets = useMemo(

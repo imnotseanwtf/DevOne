@@ -53,6 +53,11 @@ export const en = {
     chatsNoneInProject: 'No chats for this project',
     chatsShowAll: 'Show all chats (+{count})',
     chatsShowProject: 'Show only {project}',
+    chatsAttachHint: 'Show all chats, then press Attach on a folder to add its chats here.',
+    attachFolder: 'Attach to {project}',
+    attachFolderShort: 'Attach',
+    detachFolder: 'Detach {folder} from {project}',
+    detachFolderShort: 'Detach',
     remoteHint:
       'Control the agents on this computer from DevOne on the web. This opens the pairing link and password.',
     chatsUnavailable: 'Chats can’t be listed',

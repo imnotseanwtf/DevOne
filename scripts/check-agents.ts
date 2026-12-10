@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { localAgentsAddress, paseoAddress } from '../src/features/agents/address';
 import { deviceUrl } from '../src/features/agents/pairing';
 import { probePaseo } from '../src/features/agents/probe';
+import {
+  attachFolder,
+  detachFolder,
+  parseAttachedFolders
+} from '../src/features/agents/attached-folders';
 
 const LOCAL = 'http://127.0.0.1:6767';
 assert.equal(paseoAddress(LOCAL), LOCAL);
@@ -159,6 +164,10 @@ import {
   isKnownOpenTarget,
   normalizeOrigin,
   parseFrameMessage,
+  parseFrameRequest,
+  chatsInProject,
+  capabilitiesMessage,
+  responseMessage,
   parsePaseoStateMessage,
   paseoStateMessage,
   MAX_USAGE,
@@ -478,6 +487,67 @@ assert.equal(parseUsage([{ ...usage, message: 'x'.repeat(2000) }])?.[0]?.message
   assert.equal(mark(true, 'other'), false);
 }
 
+// Paseo's requests to the desktop app: only from the frame, only known methods.
+{
+  const request = { source: 'paseo', type: 'request', id: 'r1', method: 'editors.open', params: { a: 1 } };
+  assert.deepEqual(parseFrameRequest({ origin: frame.origin, source: frameWindow, data: request }, frame), request);
+  assert.equal(parseFrameRequest({ origin: frame.origin, source: {}, data: request }, frame), null);
+  assert.equal(
+    parseFrameRequest({ origin: 'https://evil.example.com', source: frameWindow, data: request }, frame),
+    null
+  );
+  for (const bad of [
+    { ...request, method: 'shell.run' },
+    { ...request, id: '' },
+    { ...request, id: 'x'.repeat(65) },
+    { ...request, source: 'devone' },
+    { ...request, type: 'state' }
+  ]) {
+    assert.equal(parseFrameRequest({ origin: frame.origin, source: frameWindow, data: bad }, frame), null);
+  }
+  // A request is never mistaken for state, and state never for a request.
+  assert.equal(parseFrameMessage({ origin: frame.origin, source: frameWindow, data: request }, frame), null);
+  assert.equal(parseFrameRequest({ origin: frame.origin, source: frameWindow, data: goodState }, frame), null);
+  assert.deepEqual(capabilitiesMessage(null), { source: DEVONE_SOURCE, type: 'capabilities', capabilities: null });
+  assert.deepEqual(responseMessage('r1', { ok: false, error: 'no' }), {
+    source: DEVONE_SOURCE,
+    type: 'response',
+    id: 'r1',
+    ok: false,
+    error: 'no'
+  });
+}
+
+// Folders attached to DevOne projects.
+{
+  const base = { title: '', project: 'p', branch: '', provider: 'claude', status: 'idle' as const, updatedAt: '2026-12-01T00:00:00.000Z' };
+  const viaRepo = { ...base, key: 's:1', repo: 'remote:github.com/acme/shop', folder: '/w/shop' };
+  const viaFolder = { ...base, key: 's:2', folder: '/w/notes' };
+  const other = { ...base, key: 's:3', folder: '/w/other' };
+  const chats = [viaRepo, viaFolder, other];
+  assert.deepEqual(
+    chatsInProject(chats, ['https://github.com/acme/shop'], ['/w/notes']).map((chat) => chat.key),
+    ['s:1', 's:2']
+  );
+  assert.deepEqual(chatsInProject(chats, [], []), []);
+  assert.equal(newChatTarget([], ['/w/my notes']), 'new-folder:/w/my notes');
+  assert.equal(newChatTarget(['https://github.com/acme/shop'], []), 'new:github.com/acme/shop');
+  assert.equal(isPaseoChat({ ...viaFolder, folder: '' }), false);
+  assert.equal(isPaseoChat({ ...viaFolder, folder: 7 }), false);
+  assert.equal(isPaseoChat(viaFolder), true);
+
+  let all = attachFolder({}, 'a', '/w/notes');
+  all = attachFolder(all, 'a', '/w/shop');
+  assert.deepEqual(all, { a: ['/w/shop', '/w/notes'] });
+  // A folder belongs to one project at a time.
+  all = attachFolder(all, 'b', '/w/notes');
+  assert.deepEqual(all, { a: ['/w/shop'], b: ['/w/notes'] });
+  assert.deepEqual(detachFolder(all, '/w/shop'), { b: ['/w/notes'] });
+  assert.deepEqual(parseAttachedFolders(JSON.stringify({ a: ['/x', '/x', 3, ''], b: 'no', c: [] })), { a: ['/x'] });
+  assert.deepEqual(parseAttachedFolders('not json'), {});
+  assert.deepEqual(parseAttachedFolders(JSON.stringify(['/x'])), {});
+}
+
 process.stdout.write(
-  'Agents checks passed: address parsing, probing, pairing links, bridge messages, usage and the side panel\n'
+  'Agents checks passed: address parsing, probing, pairing links, bridge messages and requests, attached folders, usage and the side panel\n'
 );

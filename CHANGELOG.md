@@ -4,6 +4,19 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- **Agents, open in an editor**: in the desktop app, the workspace menu beside a chat opens the folder in VS Code, Cursor, Windsurf, VSCodium, Zed, Sublime Text or a JetBrains IDE (whichever are installed), a terminal, or the file manager. Add project's **Browse** shows the system folder picker.
+- **Sidebar, fold sections**: the **DevOne project** and **Usage** titles fold their sections, showing the chosen project or the logins beside the title. The choice is remembered.
+- **Agents, attach folders to projects**: in the sidebar's **Show all chats**, **Attach** adds a Paseo project's folder to the chosen DevOne project, so its chats show there and new chats start in it, even without a matching Git remote. **Detach** undoes it.
+- **Agents, switch project**: on the Agents page, choosing another DevOne project keeps you on the page, lists its chats and opens its latest chat.
+- **Agents, switch Paseo project**: the workspace menu's **Switch project** moves to another project's folder; **Add project…** adds one.
+
+### Fixed
+
+- **Agents, collapsed sidebar**: with the sidebar collapsed to icons, each chat shows as its project's initial with a dot for its state, and its title on hover. The chats used to disappear.
+- **Agents, branches**: the branch beside the workspace menu opens a searchable list of branches. The list used to open over the menu and couldn't be searched.
+
 ## [1.4.3] - 2026-12-10
 
 ### Added

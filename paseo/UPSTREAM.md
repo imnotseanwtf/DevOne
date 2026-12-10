@@ -29,7 +29,7 @@ Add a line here for every change, as the license asks.
   `useSidebarLayout` in `embedded-bridge/sidebar.ts`. `new:<keys>` opens the new-chat page in the
   first Paseo project with a workspace on one of the space-separated repository keys.
 - `packages/app`: when embedded, the workspace header shows one menu,
-  `embedded-bridge/workspace-panel.tsx` (host, open in editor, project scripts, branch, commit/push/PR,
+  `embedded-bridge/workspace-panel.tsx` (host, open in editor, project scripts, commit/push/PR,
   changes, previous agents), in place of the separate scripts, open-in-editor and git buttons
   (`screens/workspace/workspace-screen.tsx`). `workspace/open-in-editor/button.tsx` moved its
   target logic into an exported `useWorkspaceOpenTargets` hook so the menu can share it.
@@ -45,6 +45,20 @@ Add a line here for every change, as the license asks.
   in place of the person's own choices; `screens/settings/appearance/appearance-section.tsx` shows
   "Theme and fonts follow DevOne" in place of the theme and font family pickers. New strings
   `settings.appearance.followsParent` in every language.
+- `packages/app`: inside DevOne's desktop app, Paseo asks the parent to list and open editors and
+  to pick a folder: `{ source: "paseo", type: "request", id, method, params }`, answered by
+  `{ source: "devone", type: "response", id, ok, result, error }`, after the parent says what it
+  can do with `{ type: "capabilities", capabilities: { serverId, editors, pickDirectory } }`
+  (`embedded-bridge/protocol.ts`, `embedded-bridge/host.ts`). `workspace/desktop-open-targets.ts`
+  and `desktop/pick-directory.ts` fall back to it when there is no desktop bridge;
+  `workspace/open-in-editor/{button.tsx,directory.ts}`, `workspace/open-in-file-manager/outside-folder.ts`
+  and `add-project-flow/use-add-project-hosts.ts` treat host `serverId` as local.
+- `packages/app`: the embedded workspace header shows `BranchSwitcher` (searchable) beside the
+  workspace menu, and the menu's branch flyout, which covered the menu, is gone. The menu gained
+  **Switch project** (each other project's root workspace, or its latest) and **Add project…**.
+- `packages/app`: each bridge chat also carries `folder`, its workspace's `projectRootPath`
+  (`embedded-bridge/build-chats.ts`), and the `new-folder:<path>` open target opens a new chat in
+  the project with that folder (`embedded-bridge/provider.tsx`).
 - `scripts/build-daemon-web-ui.mjs`: runs `npm` through a shell on Windows, where it is `npm.cmd`
   and a direct spawn fails with `spawn npm ENOENT`.
 

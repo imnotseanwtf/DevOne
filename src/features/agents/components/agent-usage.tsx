@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SectionToggle, useSectionOpen } from '@/components/layout/sidebar-section';
 import { useLocale, useT } from '@/i18n/client';
 import { cn } from '@/lib/utils';
 import type { PaseoUsage, PaseoUsageWindow } from '@/features/agents/bridge';
@@ -17,17 +18,24 @@ const NEAR_LIMIT_PCT = 90;
 export function AgentUsage({ usage, onOpen }: { usage: PaseoUsage[]; onOpen: () => void }) {
   const t = useT();
   const now = useMinuteClock();
+  const [open, toggle] = useSectionOpen('usage');
   if (usage.length === 0) return null;
 
   return (
     <section
       aria-label={t('agents.usage.title')}
-      className='no-scrollbar -mx-1 max-h-56 overflow-y-auto group-data-[collapsible=icon]:hidden'
+      className='no-scrollbar -mx-1 max-h-56 overflow-y-auto px-1 group-data-[collapsible=icon]:hidden'
     >
-      <h2 className='text-sidebar-foreground/70 px-3 pt-1 pb-1.5 text-xs font-medium'>
-        {t('agents.usage.title')}
+      <h2>
+        <SectionToggle
+          open={open}
+          onToggle={toggle}
+          controls='sidebar-usage'
+          label={t('agents.usage.title')}
+          detail={usage.map((entry) => entry.source).join(', ')}
+        />
       </h2>
-      <ul className='flex flex-col gap-0.5'>
+      <ul id='sidebar-usage' className={cn('flex flex-col gap-0.5', !open && 'hidden')}>
         {usage.map((entry) => (
           <li key={entry.id}>
             <UsageRow entry={entry} now={now} onOpen={onOpen} />

@@ -109,6 +109,14 @@ describe("agentToChat", () => {
     expect(repoOf(null)).toBeUndefined();
   });
 
+  it("names the project's folder, for DevOne to attach", () => {
+    const chat = agentToChat(makeAgent(), {
+      projectRootPath: "/work/shop",
+    } as unknown as WorkspaceDescriptor);
+    expect(chat.folder).toBe("/work/shop");
+    expect(agentToChat(makeAgent(), null).folder).toBeUndefined();
+  });
+
   it("falls back gracefully", () => {
     const chat = agentToChat(
       makeAgent({ title: null, cwd: "/work/devone", workspaceId: undefined }),

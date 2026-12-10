@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getDesktopHost, type DesktopEditorBridge } from "@/desktop/host";
+import { embeddedEditorBridge, hasEmbeddedEditors, useEmbeddedHost } from "@/embedded-bridge/host";
 
 export type DesktopOpenTargetKind = "editor" | "file-manager";
 export type DesktopOpenTargetIcon =
@@ -44,7 +45,8 @@ export function selectDesktopOpenTargets({
 function getDesktopEditorBridge(): AvailableDesktopEditorBridge | null {
   const bridge = getDesktopHost()?.editor;
   if (!bridge?.listTargets || !bridge.openTarget) {
-    return null;
+    // DevOne: inside DevOne's desktop app, its page relays to the app instead.
+    return hasEmbeddedEditors() ? embeddedEditorBridge : null;
   }
   return {
     listTargets: bridge.listTargets,
@@ -83,11 +85,13 @@ export function useDesktopOpenTargets(input: {
   isLocalExecution: boolean;
   workspacePath?: string;
 }) {
-  const hasBridge = hasDesktopOpenTargetsBridge();
+  // DevOne: re-render when DevOne's app says it can open editors.
+  const embeddedEditors = useEmbeddedHost((state) => state.capabilities?.editors === true);
+  const hasBridge = hasDesktopOpenTargetsBridge() || embeddedEditors;
   const canListTargets = hasBridge && input.isLocalExecution;
   const workspacePath = input.workspacePath?.trim() ?? "";
   const query = useQuery({
-    queryKey: ["desktop-open-targets", workspacePath],
+    queryKey: ["desktop-open-targets", workspacePath, embeddedEditors],
     enabled: canListTargets,
     staleTime: 60_000,
     retry: false,

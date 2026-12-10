@@ -28,6 +28,7 @@ import {
   useSidebar
 } from '@/components/ui/sidebar';
 import { createProjectAction } from '@/features/projects/actions';
+import { chooseProject } from '@/features/projects/use-selected-project';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { Suspense, useState, useTransition, type TransitionStartFunction } from 'react';
 
@@ -75,6 +76,11 @@ function MenuInner({ projects, selectedId }: ProjectSwitcherProps) {
   const active = projects.find((project) => project.id === (routeProjectId ?? selectedId)) ?? null;
 
   function goToProject(projectId: string) {
+    // On Agents the project only changes which chats show; the chat stays on screen.
+    if (pathname === '/agents' || pathname.startsWith('/agents/')) {
+      chooseProject(projectId);
+      return;
+    }
     startSwitch(() => router.push(projectPath(pathname, projectId)));
   }
 

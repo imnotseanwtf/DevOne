@@ -36,6 +36,7 @@ const { startSignIn } = require('./sign-in');
 const { migrate, startDatabase, testConnection } = require('./database');
 const { relayEndpoint, seedScript, startPaseo } = require('./paseo');
 const { startUpdater } = require('./updater');
+const editors = require('./editors');
 
 const DEFAULT_PORT = 31337;
 // DevOne's shared sign-in for the built-in server: a public (PKCE) OAuth application in Clerk with
@@ -1030,6 +1031,26 @@ ipcMain.handle('updates:get', (event) =>
 );
 ipcMain.handle('updates:install', async (event) => {
   if (fromWorkspace(event) && updater) await updater.install();
+});
+
+// The Agents page's "Open in" menu and Add project's Browse button (editors.js). Paseo asks the
+// DevOne page, which asks here. Its workspaces are on this computer: the built-in Paseo runs here.
+ipcMain.handle('host:capabilities', async (event) => {
+  if (!fromWorkspace(event)) return null;
+  const running = await agentsStarting;
+  return running ? { serverId: running.serverId, editors: true, pickDirectory: true } : null;
+});
+ipcMain.handle('host:editors', (event) => (fromWorkspace(event) ? editors.listTargets() : []));
+ipcMain.handle('host:open-editor', async (event, input) => {
+  if (!fromWorkspace(event)) throw new Error('Not allowed.');
+  await editors.openTarget(input);
+});
+ipcMain.handle('host:pick-directory', async (event) => {
+  if (!fromWorkspace(event) || !mainWindow || mainWindow.isDestroyed()) return null;
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openDirectory', 'createDirectory']
+  });
+  return result.canceled ? null : (result.filePaths[0] ?? null);
 });
 
 function sendUpdateState(state) {

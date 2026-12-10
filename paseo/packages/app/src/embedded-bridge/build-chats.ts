@@ -80,6 +80,7 @@ export function agentToChat(agent: Agent, workspace: WorkspaceDescriptor | null)
     branch: workspace?.gitRuntime?.currentBranch ?? branchFromPlacement ?? "",
     provider: typeof agent.provider === "string" ? agent.provider : "",
     ...remoteKey(agent, workspace),
+    ...(workspace?.projectRootPath ? { folder: workspace.projectRootPath } : {}),
     status: chatStatus(agent),
     updatedAt: iso(agent.lastActivityAt ?? agent.updatedAt ?? agent.createdAt),
   };

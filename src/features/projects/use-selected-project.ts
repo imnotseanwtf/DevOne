@@ -18,5 +18,20 @@ export function useSelectedProject(routeProjectId: string | null): string | null
       if (routeProjectId) setRemembered(routeProjectId);
     }
   }, [routeProjectId]);
+  useEffect(() => {
+    const onChosen = (event: Event) => setRemembered((event as CustomEvent<string>).detail);
+    window.addEventListener(CHOSEN_EVENT, onChosen);
+    return () => window.removeEventListener(CHOSEN_EVENT, onChosen);
+  }, []);
   return routeProjectId ?? remembered;
+}
+
+const CHOSEN_EVENT = 'devone-project-chosen';
+
+/** Chooses a project without leaving the page, for pages whose address names none (Agents). */
+export function chooseProject(projectId: string): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, projectId);
+  } catch {}
+  window.dispatchEvent(new CustomEvent(CHOSEN_EVENT, { detail: projectId }));
 }
