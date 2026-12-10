@@ -19,6 +19,7 @@ const {
   Menu,
   nativeTheme,
   safeStorage,
+  session,
   shell,
   utilityProcess,
   webFrameMain
@@ -543,22 +544,6 @@ function copyText(text) {
   return clipboard.readText() === text;
 }
 
-function openLocal(win, origin) {
-  pageContents(win).setWindowOpenHandler(({ url }) => {
-    if (url === REMOTE_ACCESS_URL) {
-      void showRemoteAccess();
-      return { action: 'deny' };
-    }
-    if (parseUrl(url)?.origin === origin) return { action: 'allow' };
-    void openExternal(url)?.catch(() => {});
-    return { action: 'deny' };
-  });
-  void shareAgents(win, origin)
-    .catch((error) => log(`[agents] ${error}`))
-    .then(() => (win.isDestroyed() ? undefined : pageContents(win).loadURL(origin)))
-    .catch(() => {});
-}
-
 let remoteConnection = null;
 let signInAttempt = null;
 
@@ -575,6 +560,7 @@ function connectionState() {
   if (!current) return null;
   return {
     server: current.display,
+    local: current.local,
     error: current.error,
     ready: current.ready,
     checking: current.checking,
@@ -733,19 +719,23 @@ function protectRemoteNavigation(win, connection, primary = true) {
   });
 }
 
-function createRemoteWindow(address) {
-  let origin = null;
-  let invalid = '';
+function resolveOrigin(address) {
   try {
-    origin = serverOrigin(address);
+    return { origin: serverOrigin(address), invalid: '' };
   } catch (error) {
-    invalid = error.message;
+    return { origin: null, invalid: error.message };
   }
-  const win = createWindow(origin ? partitionFor(origin) : 'remote-invalid');
+}
+
+// Puts the sign-in screen and the server's pages into `win`. The built-in server is treated like
+// any other server, so every mode signs in the same way: in the system browser.
+function connectWindow(win, address, { label = '', local = false } = {}) {
+  const { origin, invalid } = resolveOrigin(address);
   const connection = {
     origin,
     invalid,
-    display: origin ?? parseUrl(address)?.origin ?? '',
+    display: label || (origin ?? parseUrl(address)?.origin ?? ''),
+    local,
     ready: false,
     checking: false,
     error: ''
@@ -755,6 +745,11 @@ function createRemoteWindow(address) {
   protectRemoteNavigation(win, connection);
   void openRemote(win, connection);
   return win;
+}
+
+function createRemoteWindow(address) {
+  const { origin } = resolveOrigin(address);
+  return connectWindow(createWindow(origin ? partitionFor(origin) : 'remote-invalid'), address);
 }
 
 ipcMain.handle('connection:get', (event) =>
@@ -951,6 +946,66 @@ ipcMain.handle('database:save', async (event, { mode, url }) => {
   }
 });
 
+// Reset forgets the saved connection, database settings and every sign-in. It only runs at the
+// next start, once the database and agents have stopped, so nothing is deleted while in use.
+const resetPath = () => path.join(app.getPath('userData'), 'reset-pending.json');
+
+ipcMain.handle('app:reset', async (event) => {
+  if (!fromSettingsWindow(event)) return { ok: false, error: 'Not allowed' };
+  const { response, checkboxChecked } = await dialog.showMessageBox(settingsWindow, {
+    type: 'warning',
+    title: 'Reset DevOne',
+    message: 'Reset DevOne on this computer?',
+    detail:
+      'This signs you out and forgets the saved server, database connection and settings. DevOne restarts and asks where to keep your data again.\n\nYour local data stays unless you tick the box below.',
+    checkboxLabel:
+      'Also delete my local data: built-in database, projects and agents. This cannot be undone.',
+    checkboxChecked: false,
+    buttons: ['Reset', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true
+  });
+  if (response !== 0) return { ok: false, cancelled: true };
+  fs.writeFileSync(resetPath(), JSON.stringify({ deleteData: Boolean(checkboxChecked) }), {
+    mode: 0o600
+  });
+  setImmediate(() => {
+    app.relaunch();
+    app.quit();
+  });
+  return { ok: true };
+});
+
+async function applyPendingReset() {
+  let pending;
+  try {
+    pending = JSON.parse(fs.readFileSync(resetPath(), 'utf8'));
+  } catch {
+    return;
+  }
+  const dir = app.getPath('userData');
+  try {
+    fs.rmSync(configPath(), { force: true });
+    removeSealed('database-url');
+    // Sign-ins live in the app's own sessions: the default one and one per server.
+    fs.rmSync(path.join(dir, 'Partitions'), { recursive: true, force: true });
+    await session.defaultSession.clearStorageData();
+    if (pending.deleteData) {
+      for (const name of ['postgres', 'paseo']) {
+        fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+      }
+      for (const name of ['encryption-key', 'database-password', 'paseo-password']) {
+        removeSealed(name);
+      }
+    }
+    log(`Reset${pending.deleteData ? ', including local data' : ''}`);
+  } catch (error) {
+    log(`Reset failed: ${error}`);
+  }
+  fs.rmSync(resetPath(), { force: true });
+}
+
 function buildMenu(canEditConnection) {
   const isMac = process.platform === 'darwin';
   Menu.setApplicationMenu(
@@ -995,6 +1050,7 @@ if (!gotLock) {
     let win = null;
     let config = null;
     try {
+      await applyPendingReset();
       config = readConfig();
       buildMenu(!process.env.DEVONE_URL);
       if (!(process.env.DEVONE_URL || config.url) && needsDatabaseChoice(config)) {
@@ -1014,9 +1070,10 @@ if (!gotLock) {
       } else {
         win = createWindow();
         const origin = await startLocalServer(config);
-        openLocal(win, origin);
+        const label = customDatabaseUrl(config) ? 'This computer, your database' : 'This computer';
+        connectWindow(win, origin, { label, local: true });
         app.on('activate', () => {
-          if (!mainWindow) openLocal(createWindow(), origin);
+          if (!mainWindow) connectWindow(createWindow(), origin, { label, local: true });
         });
       }
     } catch (error) {

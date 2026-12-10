@@ -236,6 +236,15 @@
       .actions .spacer {
         margin-right: auto;
       }
+      button.reset {
+        margin-right: auto;
+        border-color: transparent;
+        background: transparent;
+        color: var(--muted);
+      }
+      button.reset:hover:not(:disabled) {
+        color: var(--bad);
+      }
       button {
         height: 38px;
         padding: 0 16px;
@@ -431,8 +440,9 @@
       </div>
 
       <div class="actions">
-        <button id="test" class="spacer" hidden>Test connection</button>
-        <button id="cancel">Cancel</button>
+        <button id="reset" class="reset" hidden>Reset…</button>
+        <button id="test" hidden>Test connection</button>
+        <button id="cancel">Back</button>
         <button id="save" class="primary">Save and restart</button>
       </div>
     </main>
@@ -496,13 +506,21 @@
         .forEach((r) => r.addEventListener('change', sync));
 
       function busy(on) {
-        for (const id of ['test', 'save', 'cancel']) $(id).disabled = on;
+        for (const id of ['test', 'save', 'cancel', 'reset']) $(id).disabled = on;
         $('scan').classList.toggle('on', on);
         for (const radio of document.querySelectorAll('input[name=mode]')) radio.disabled = on;
         $('url').readOnly = on;
       }
 
       $('cancel').onclick = () => window.close();
+
+      $('reset').onclick = async () => {
+        busy(true);
+        const result = await window.devone.reset();
+        if (result.ok) return status('Resetting. DevOne restarts.', 'ok');
+        busy(false);
+        if (!result.cancelled) status(result.error, 'err');
+      };
 
       $('test').onclick = async () => {
         const url = $('url').value.trim();
@@ -551,6 +569,8 @@
           $('title').textContent = 'Connect to DevOne';
           $('cancel').hidden = true;
           $('save').textContent = 'Continue';
+        } else {
+          $('reset').hidden = false;
         }
         sync();
       })();

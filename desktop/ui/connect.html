@@ -152,7 +152,7 @@
       <p class="lead">Your browser opens to sign in. Desktop continues when you approve it.</p>
       <div class="server">
         <div>
-          <span>Server</span>
+          <span id="kind">Server</span>
           <p id="server"></p>
         </div>
         <button id="settings" class="link" hidden>Change</button>
@@ -170,6 +170,7 @@
       const element = (id) => document.getElementById(id);
       function render(state) {
         if (!state) return;
+        element('kind').textContent = state.local ? 'Workspace' : 'Server';
         element('server').textContent = state.server;
         element('status').textContent =
           state.error ||

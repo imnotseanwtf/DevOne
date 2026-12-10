@@ -6,6 +6,7 @@ if (location.protocol === 'file:') {
     getDatabase: () => ipcRenderer.invoke('database:get'),
     testDatabase: (url) => ipcRenderer.invoke('database:test', url),
     saveDatabase: (settings) => ipcRenderer.invoke('database:save', settings),
-    saveServer: (url) => ipcRenderer.invoke('server:save', url)
+    saveServer: (url) => ipcRenderer.invoke('server:save', url),
+    reset: () => ipcRenderer.invoke('app:reset')
   });
 }

@@ -22,11 +22,24 @@ and pipelines pause for everyone who uses that connection until you paste a repl
 Local data stays in its original database when you switch to a DevOne server. To configure Clerk
 on your server, see the [deployment guide](deployment.md#sign-in-with-clerk-optional).
 
+## Change the connection or reset
+
+The sign-in card shows where Desktop is connected (a server, or **This computer**) and a **Change**
+link. It opens the same window as **File → Connection…**, with three choices: a DevOne server, the
+built-in database, or your own PostgreSQL. **Back** closes it without changes.
+
+**Reset…** in that window signs you out of every server and forgets the saved server, database
+connection and settings, then restarts Desktop so it asks where to keep your data again. Your local
+data (the built-in database, projects and agents) stays unless you tick **Also delete my local data**
+in the confirmation. That deletion cannot be undone. The reset runs at the next start, after the
+database has stopped.
+
 ## Run DevOne locally
 
 The local app starts its own [PostgreSQL](https://github.com/leinelissen/embedded-postgres) on
 loopback and loads the bundled DevOne server at `http://127.0.0.1:31337`. DevOne applies database
-migrations at startup. Sign-in goes through DevOne's Clerk (`https://clerk.dev-one.site`) with a
+migrations at startup. Desktop signs in the same way as for a server: **Sign in with browser** opens your system browser, and
+Desktop continues when you approve. Sign-in goes through DevOne's Clerk (`https://clerk.dev-one.site`) with a
 public OAuth client, so the app carries no secret and nothing needs setting up. The first person to
 sign in becomes the administrator, and the workspace and its data stay on this computer or in the
 database you connected. Signing in needs an internet connection. Port 31337 is part of the client's

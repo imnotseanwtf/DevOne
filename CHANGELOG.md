@@ -4,6 +4,16 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-10
+
+### Added
+
+- **Desktop, Reset**: the connection window has a **Reset…** button that signs out everywhere and forgets the saved server and database settings. It can also delete the local data, after a confirmation.
+
+### Changed
+
+- **Desktop, built-in server**: the sign-in card now opens your system browser, as it does for a server, instead of showing the website's login page inside the app. The card is in the app's own colors, shows **This computer** (or **This computer, your database**), and has a **Change** link to the connection window, where **Cancel** is now **Back**.
+
 ## [1.3.1] - 2026-12-10
 
 ### Changed
