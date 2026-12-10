@@ -4,6 +4,8 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.5] - 2026-12-10
+
 ### Added
 
 - **Agents, compare branches**: in Changes, **vs main** beside the mode picks another branch to compare against, searchable. Your branch's changes since it split from that branch show, as in a pull request; **Default** goes back.
