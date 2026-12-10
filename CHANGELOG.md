@@ -4,6 +4,12 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-10
+
+### Changed
+
+- Rebuilt 1.4.1 for all platforms after the macOS build failed to download a font. No code changes.
+
 ## [1.4.1] - 2026-12-10
 
 ### Fixed
