@@ -32,18 +32,28 @@
 
 DevOne is a self-hosted developer workspace that connects project work, Git activity, databases, APIs, documentation, and deployments in one project context.
 
-## Current MVP
+## What's new in 1.4
 
-- Next.js 16 and React 19
-- TypeScript and Tailwind CSS 4
-- shadcn/ui dashboard shell
-- Optional Clerk sign-in and GitHub and GitLab personal access tokens
-- Desktop with a remembered server connection or a built-in local workspace
+- **Coding agents built in.** DevOne Desktop runs Claude Code, Codex, GitHub Copilot and OpenCode
+  through [Paseo](paseo/UPSTREAM.md). Chats sit in the sidebar and start in the selected project's
+  repository. **Remote access** shows a QR code so you can follow an agent from your phone.
+- **One sign-in through your browser.** Clerk is the sign-in for every DevOne, with GitHub, GitLab or
+  Google. Desktop's built-in workspace uses DevOne's Clerk, so it needs no setup.
+- **Your data where you choose.** Desktop keeps your work on this computer, in your own PostgreSQL,
+  or on your company's DevOne server. **Reset…** in the connection window starts over.
+
+See [CHANGELOG.md](CHANGELOG.md) for every release.
+
+## What's in it
+
+- Board, Git, database browser, API client, docs, drawings, pipelines and an SSH terminal per project
+- Coding agents in DevOne Desktop, and from DevOne on the web through your own relay ([docs/agents.md](docs/agents.md))
+- Clerk sign-in, with GitHub and GitLab personal access tokens for repositories and pipelines
+- Desktop app for macOS, Windows and Linux, with a built-in database or a server connection
 - Encrypted provider credentials and database-backed HttpOnly sessions
-- PostgreSQL-backed projects and live dashboard counts
 - Login throttling and optional Git organization and group checks
-- Theme support and production Dockerfiles
-- Docker Compose with PostgreSQL and Redis
+- Next.js 16, React 19, TypeScript, Tailwind CSS 4 and shadcn/ui
+- Docker Compose with PostgreSQL and Redis, and production Docker images
 
 ## Tech stack
 
@@ -100,13 +110,15 @@ stored tokens unrecoverable), and `DEVONE_ALLOW_BOOTSTRAP=true`. You can also ed
 `docker compose pull` fetches the latest release images. To stay on a version, set
 `DEVONE_VERSION=0.1.0` in `.env`; to build from source instead, run `docker compose up -d --build`.
 
-Open [http://localhost:3000](http://localhost:3000) and sign in with a GitHub or GitLab token: the
-first person to sign in becomes the administrator. Then set `DEVONE_ALLOW_BOOTSTRAP=false` in `.env`
+Sign-in uses Clerk, so first set `DEVONE_APP_URL`, `DEVONE_CLERK_ISSUER` and `DEVONE_CLERK_CLIENT_ID`
+(and `DEVONE_CLERK_CLIENT_SECRET` unless the Clerk client is public) in `.env`; see
+[Sign in with Clerk](docs/deployment.md#sign-in-with-clerk-required). Open
+[http://localhost:3000](http://localhost:3000) and sign in: the first person to sign in becomes the
+administrator. Then set `DEVONE_ALLOW_BOOTSTRAP=false` in `.env`
 and run `docker compose up -d` again. New-user registration is disabled by default.
 
 Use TLS in production so secure session cookies cannot travel over plaintext connections.
 
-To enable Clerk, follow the [deployment instructions](docs/deployment.md#sign-in-with-clerk-optional).
 On Desktop, choose **DevOne server**, enter the workspace URL and sign in in your browser. Paste a
 GitHub or GitLab token in **My account → Connected accounts** when you're ready to use repositories
 and pipelines. See the [Desktop guide](docs/desktop.md#connect-to-a-devone-server).

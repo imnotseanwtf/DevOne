@@ -20,7 +20,7 @@ Desktop session. Removing a Git token keeps repositories and issue links in the 
 and pipelines pause for everyone who uses that connection until you paste a replacement.
 
 Local data stays in its original database when you switch to a DevOne server. To configure Clerk
-on your server, see the [deployment guide](deployment.md#sign-in-with-clerk-optional).
+on your server, see the [deployment guide](deployment.md#sign-in-with-clerk-required).
 
 ## Change the connection or reset
 

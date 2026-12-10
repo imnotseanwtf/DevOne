@@ -953,6 +953,7 @@ export const en = {
   landing: {
     nav: {
       features: 'Features',
+      agents: 'Agents',
       security: 'Security',
       download: 'Download',
       selfHost: 'Self-host',
@@ -963,7 +964,7 @@ export const en = {
       eyebrow: 'Self-hosted developer workspace',
       title: 'Every tool.',
       titleAccent: 'One place.',
-      body: 'DevOne puts your board, Git, databases, API client, docs, drawings, pipelines and servers inside one project, so the context you need is always a click away.',
+      body: 'Board, Git, databases, API client, docs, pipelines and coding agents in one project, so context is always a click away.',
       primary: 'Get started',
       openWorkspace: 'Open your workspace',
       tryDemo: 'Try the demo',
@@ -1050,8 +1051,38 @@ export const en = {
         }
       }
     },
+    agents: {
+      eyebrow: 'New in DevOne 1.4',
+      title: 'Coding agents, inside your workspace.',
+      body: 'DevOne Desktop runs your coding agents next to your projects. Each chat starts in the selected project’s repository.',
+      worksWith: 'Works with',
+      chats: {
+        title: 'Chats live in the sidebar',
+        body: 'Your chats sit beside the project’s pages, grouped by project, one click from the board and the code.'
+      },
+      remote: {
+        title: 'Check in from your phone',
+        body: 'Remote access shows a QR code and a password, so you can follow an agent away from your desk.'
+      }
+    },
+    signIn: {
+      title: 'One sign-in. Your data stays where you choose.',
+      body: 'Sign in through your browser with GitHub, GitLab or Google, then pick where DevOne keeps your work.',
+      local: {
+        title: 'This computer',
+        body: 'A database built into the app. Nothing to set up.'
+      },
+      database: {
+        title: 'Your own PostgreSQL',
+        body: 'Point the app at a database you run, such as your team’s.'
+      },
+      server: {
+        title: 'Your company’s server',
+        body: 'Connect to a self-hosted DevOne with its own address and sign-in.'
+      },
+      reset: 'Changed your mind? Reset in the connection window starts over.'
+    },
     features: {
-      eyebrow: 'The workspace',
       title: 'Everything a project needs, in the project.',
       body: 'Stop juggling eight tabs. Every tool knows which project you are in.',
       board: {
@@ -1088,7 +1119,6 @@ export const en = {
       }
     },
     security: {
-      eyebrow: 'Security',
       title: 'Your code stays on your servers.',
       body: 'DevOne runs on infrastructure you control. Secrets are encrypted at rest and every sensitive action leaves a trail.',
       encrypted: {
@@ -1111,7 +1141,7 @@ export const en = {
     download: {
       eyebrow: 'Desktop app',
       title: 'Or run it on your own computer.',
-      body: 'The desktop app runs DevOne with its own built-in database. No server, no setup: install it and sign in.',
+      body: 'The desktop app runs DevOne and your coding agents with a built-in database. Install it and sign in through your browser.',
       version: 'Latest release',
       allReleases: 'All releases',
       mac: 'macOS',
@@ -1124,7 +1154,6 @@ export const en = {
       redhatDetail: '64-bit package (.rpm)'
     },
     selfHost: {
-      eyebrow: 'Self-host',
       title: 'Up in four steps.',
       body: 'DevOne ships with Docker Compose, PostgreSQL and Redis. Bring a server with Docker and keep your data.',
       step1: 'Get the code',
@@ -1132,7 +1161,7 @@ export const en = {
       step3: 'Set a database password and encryption key',
       step4: 'Start the stack',
       ready: 'DevOne is running on http://localhost:3000',
-      note: 'The first person to sign in becomes the administrator. Afterwards, set DEVONE_ALLOW_BOOTSTRAP=false in .env and run docker compose up -d again.',
+      note: 'Sign-in uses Clerk, so add your Clerk issuer, client ID and DEVONE_APP_URL to .env first. The first person to sign in becomes the administrator.',
       guide: 'Full self-hosting guide'
     },
     cta: {

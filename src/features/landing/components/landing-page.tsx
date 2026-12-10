@@ -89,6 +89,20 @@ const DOWNLOADS: { platform: DesktopPlatform; icon: IconName; title: TKey; detai
   }
 ];
 
+/** The agents DevOne Desktop runs through Paseo (paseo/CLAUDE.md lists the full set). */
+const AGENT_NAMES = ['Claude Code', 'Codex', 'GitHub Copilot', 'OpenCode'];
+
+/** Where DevOne keeps your work after the one browser sign-in (docs/desktop.md). */
+const DATA_CHOICES: { icon: IconName; title: TKey; body: TKey }[] = [
+  { icon: 'laptop', title: 'landing.signIn.local.title', body: 'landing.signIn.local.body' },
+  {
+    icon: 'database',
+    title: 'landing.signIn.database.title',
+    body: 'landing.signIn.database.body'
+  },
+  { icon: 'server', title: 'landing.signIn.server.title', body: 'landing.signIn.server.body' }
+];
+
 const GITHUB_URL = 'https://github.com/imnotseanwtf/devone';
 
 /**
@@ -171,6 +185,12 @@ export async function LandingPage({ workspaceHref }: { workspaceHref?: string } 
               {t('landing.nav.features')}
             </a>
             <a
+              href='#agents'
+              className='hidden rounded-md px-3 py-2 text-sm text-zinc-400 transition-colors hover:text-white md:block'
+            >
+              {t('landing.nav.agents')}
+            </a>
+            <a
               href='#security'
               className='hidden rounded-md px-3 py-2 text-sm text-zinc-400 transition-colors hover:text-white md:block'
             >
@@ -243,12 +263,95 @@ export async function LandingPage({ workspaceHref }: { workspaceHref?: string } 
           </div>
         </section>
 
+        {/* Agents: what's new in 1.4 */}
+        <section id='agents' className='scroll-mt-16 border-t border-white/[0.06]'>
+          <div className='mx-auto max-w-6xl px-4 py-24 sm:px-6'>
+            <div className='max-w-2xl'>
+              <Eyebrow>{t('landing.agents.eyebrow')}</Eyebrow>
+              <h2 className='mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl'>
+                {t('landing.agents.title')}
+              </h2>
+            </div>
+            <div className='mt-14 grid gap-4 lg:grid-cols-3 lg:grid-rows-2'>
+              <article className='relative overflow-hidden rounded-2xl border border-[#b6f23a]/20 bg-[#0e1109] p-8 lg:col-span-2 lg:row-span-2'>
+                <div
+                  aria-hidden='true'
+                  className='absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgb(182_242_58/0.16),transparent_60%)]'
+                />
+                <div className='relative flex h-full flex-col'>
+                  <span className='flex size-12 items-center justify-center rounded-xl bg-[#b6f23a] text-[#0a0a0a]'>
+                    <Icons.robot aria-hidden='true' className='size-6' />
+                  </span>
+                  <p className='mt-8 max-w-xl text-lg leading-relaxed text-pretty text-zinc-200 sm:text-xl'>
+                    {t('landing.agents.body')}
+                  </p>
+                  <div className='mt-auto pt-10'>
+                    <p className='text-sm text-zinc-400'>{t('landing.agents.worksWith')}</p>
+                    <ul className='mt-3 flex flex-wrap gap-2' translate='no'>
+                      {AGENT_NAMES.map((name) => (
+                        <li
+                          key={name}
+                          className='rounded-lg border border-white/10 bg-black/30 px-3 py-1.5 font-mono text-[13px] text-zinc-200'
+                        >
+                          {name}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </article>
+              <article className='rounded-2xl border border-white/[0.06] bg-[radial-gradient(ellipse_at_bottom_left,rgb(182_242_58/0.07),transparent_65%),#111113] p-6'>
+                <Icons.chat aria-hidden='true' className='size-5 text-[#b6f23a]' />
+                <h3 className='mt-4 font-medium'>{t('landing.agents.chats.title')}</h3>
+                <p className='mt-1.5 text-sm leading-relaxed text-zinc-400'>
+                  {t('landing.agents.chats.body')}
+                </p>
+              </article>
+              <article className='rounded-2xl border border-white/[0.06] bg-gradient-to-br from-[#16161a] to-[#0d0d0f] p-6'>
+                <Icons.phone aria-hidden='true' className='size-5 text-[#b6f23a]' />
+                <h3 className='mt-4 font-medium'>{t('landing.agents.remote.title')}</h3>
+                <p className='mt-1.5 text-sm leading-relaxed text-zinc-400'>
+                  {t('landing.agents.remote.body')}
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* One sign-in, three places for the data */}
+        <section className='border-t border-white/[0.06]'>
+          <div className='mx-auto grid max-w-6xl gap-12 px-4 py-24 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:items-start'>
+            <div className='lg:sticky lg:top-28'>
+              <h2 className='text-3xl font-semibold tracking-tight text-balance sm:text-4xl'>
+                {t('landing.signIn.title')}
+              </h2>
+              <p className='mt-4 max-w-[52ch] text-zinc-400'>{t('landing.signIn.body')}</p>
+              <p className='mt-6 text-sm text-zinc-500'>{t('landing.signIn.reset')}</p>
+            </div>
+            <ol className='divide-y divide-white/[0.06]'>
+              {DATA_CHOICES.map((choice) => {
+                const Icon = Icons[choice.icon];
+                return (
+                  <li key={choice.title} className='flex gap-5 py-7 first:pt-0 last:pb-0'>
+                    <span className='flex size-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-zinc-200'>
+                      <Icon aria-hidden='true' className='size-5' />
+                    </span>
+                    <div>
+                      <h3 className='text-lg font-medium'>{t(choice.title)}</h3>
+                      <p className='mt-1 text-zinc-400'>{t(choice.body)}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </section>
+
         {/* Features */}
         <section id='features' className='scroll-mt-16 border-t border-white/[0.06]'>
           <div className='mx-auto max-w-6xl px-4 py-24 sm:px-6'>
             <div className='max-w-2xl'>
-              <Eyebrow>{t('landing.features.eyebrow')}</Eyebrow>
-              <h2 className='mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl'>
+              <h2 className='text-3xl font-semibold tracking-tight text-balance sm:text-4xl'>
                 {t('landing.features.title')}
               </h2>
               <p className='mt-4 text-zinc-400'>{t('landing.features.body')}</p>
@@ -277,8 +380,7 @@ export async function LandingPage({ workspaceHref }: { workspaceHref?: string } 
         <section id='security' className='scroll-mt-16 border-t border-white/[0.06]'>
           <div className='mx-auto grid max-w-6xl gap-12 px-4 py-24 sm:px-6 lg:grid-cols-[1fr_1.4fr]'>
             <div>
-              <Eyebrow>{t('landing.security.eyebrow')}</Eyebrow>
-              <h2 className='mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl'>
+              <h2 className='text-3xl font-semibold tracking-tight text-balance sm:text-4xl'>
                 {t('landing.security.title')}
               </h2>
               <p className='mt-4 text-zinc-400'>{t('landing.security.body')}</p>
@@ -354,8 +456,7 @@ export async function LandingPage({ workspaceHref }: { workspaceHref?: string } 
         <section id='self-host' className='scroll-mt-16 border-t border-white/[0.06]'>
           <div className='mx-auto grid max-w-6xl items-center gap-12 px-4 py-24 sm:px-6 lg:grid-cols-2'>
             <div>
-              <Eyebrow>{t('landing.selfHost.eyebrow')}</Eyebrow>
-              <h2 className='mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl'>
+              <h2 className='text-3xl font-semibold tracking-tight text-balance sm:text-4xl'>
                 {t('landing.selfHost.title')}
               </h2>
               <p className='mt-4 text-zinc-400'>{t('landing.selfHost.body')}</p>

@@ -990,6 +990,7 @@ export const fil: MessageShape<typeof en> = {
   landing: {
     nav: {
       features: 'Mga feature',
+      agents: 'Mga agent',
       security: 'Seguridad',
       download: 'I-download',
       selfHost: 'Self-host',
@@ -1000,7 +1001,7 @@ export const fil: MessageShape<typeof en> = {
       eyebrow: 'Self-hosted na workspace para sa developer',
       title: 'Lahat ng tool.',
       titleAccent: 'Iisang lugar.',
-      body: 'Pinagsasama ng DevOne ang board, Git, database, API client, docs, drawings, pipeline at server mo sa iisang project, kaya isang click lang ang kailangan mong konteksto.',
+      body: 'Board, Git, database, API client, docs, pipeline at coding agent sa iisang project, kaya laging isang click lang ang konteksto.',
       primary: 'Magsimula',
       openWorkspace: 'Buksan ang workspace mo',
       tryDemo: 'Subukan ang demo',
@@ -1087,8 +1088,38 @@ export const fil: MessageShape<typeof en> = {
         }
       }
     },
+    agents: {
+      eyebrow: 'Bago sa DevOne 1.4',
+      title: 'Mga coding agent, nasa workspace mo.',
+      body: 'Pinapatakbo ng DevOne Desktop ang mga coding agent mo katabi ng mga project. Bawat chat ay nagsisimula sa repository ng napiling project.',
+      worksWith: 'Gumagana sa',
+      chats: {
+        title: 'Nasa sidebar ang mga chat',
+        body: 'Katabi ng mga page ng project ang mga chat mo, naka-grupo ayon sa project, isang click mula sa board at sa code.'
+      },
+      remote: {
+        title: 'Silipin mula sa phone mo',
+        body: 'Nagpapakita ang Remote access ng QR code at password, kaya masusundan mo ang agent kahit malayo ka sa desk.'
+      }
+    },
+    signIn: {
+      title: 'Isang sign-in. Nasa pinili mong lugar ang data mo.',
+      body: 'Mag-sign in sa browser gamit ang GitHub, GitLab o Google, saka piliin kung saan itatago ng DevOne ang trabaho mo.',
+      local: {
+        title: 'Itong computer',
+        body: 'Database na nasa loob ng app. Walang kailangang i-set up.'
+      },
+      database: {
+        title: 'Sarili mong PostgreSQL',
+        body: 'Ituro ang app sa database na pinapatakbo mo, gaya ng sa team mo.'
+      },
+      server: {
+        title: 'Server ng kumpanya mo',
+        body: 'Kumonekta sa self-hosted na DevOne na may sariling address at sign-in.'
+      },
+      reset: 'Nagbago ang isip mo? Nagsisimula ulit ang Reset sa connection window.'
+    },
     features: {
-      eyebrow: 'Ang workspace',
       title: 'Lahat ng kailangan ng project, nasa project.',
       body: 'Tama na ang paglipat-lipat sa walong tab. Alam ng bawat tool kung anong project ang bukas mo.',
       board: {
@@ -1125,7 +1156,6 @@ export const fil: MessageShape<typeof en> = {
       }
     },
     security: {
-      eyebrow: 'Seguridad',
       title: 'Nasa server mo ang code mo.',
       body: 'Tumatakbo ang DevOne sa infrastructure na hawak mo. Naka-encrypt ang mga secret at may bakas ang bawat sensitibong aksyon.',
       encrypted: {
@@ -1148,7 +1178,7 @@ export const fil: MessageShape<typeof en> = {
     download: {
       eyebrow: 'Desktop app',
       title: 'O patakbuhin ito sa sarili mong computer.',
-      body: 'Pinapatakbo ng desktop app ang DevOne gamit ang sarili nitong database. Walang server, walang setup: i-install at mag-sign in.',
+      body: 'Pinapatakbo ng desktop app ang DevOne at ang mga coding agent mo gamit ang built-in na database. I-install at mag-sign in sa browser.',
       version: 'Pinakabagong release',
       allReleases: 'Lahat ng release',
       mac: 'macOS',
@@ -1161,7 +1191,6 @@ export const fil: MessageShape<typeof en> = {
       redhatDetail: '64-bit na package (.rpm)'
     },
     selfHost: {
-      eyebrow: 'Self-host',
       title: 'Apat na hakbang lang.',
       body: 'May kasamang Docker Compose, PostgreSQL at Redis ang DevOne. Magdala ng server na may Docker at hawakan ang sarili mong data.',
       step1: 'Kunin ang code',
@@ -1169,7 +1198,7 @@ export const fil: MessageShape<typeof en> = {
       step3: 'Magtakda ng password ng database at encryption key',
       step4: 'Patakbuhin ang stack',
       ready: 'Tumatakbo na ang DevOne sa http://localhost:3000',
-      note: 'Ang unang mag-sign in ang magiging administrator. Pagkatapos, itakda ang DEVONE_ALLOW_BOOTSTRAP=false sa .env at patakbuhin muli ang docker compose up -d.',
+      note: 'Clerk ang gamit sa sign-in, kaya idagdag muna sa .env ang Clerk issuer, client ID at DEVONE_APP_URL. Ang unang mag-sign in ang magiging administrator.',
       guide: 'Buong gabay sa self-hosting'
     },
     cta: {
