@@ -68,6 +68,11 @@ Add a line here for every change, as the license asks.
   `baseRef` and diffs from the merge base.
 - `scripts/build-daemon-web-ui.mjs`: runs `npm` through a shell on Windows, where it is `npm.cmd`
   and a direct spawn fails with `spawn npm ENOENT`.
+- `packages/app`: the app calls itself DevOne. `i18n/brand.ts` replaces "Paseo" with "DevOne" in
+  every locale's strings as they load (`i18n/i18next.ts`), except the strings about the `paseo`
+  command and the Paseo mobile app. `app.config.js` sets `web.name`, and `public/manifest.json`
+  and `public/index.html` use DevOne. Package names, the protocol, storage keys and the `paseo`
+  command are unchanged, so the Paseo mobile app still pairs through DevOne's relay.
 
 ## Taking a new Paseo release
 

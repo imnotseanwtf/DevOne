@@ -136,6 +136,7 @@ export default {
       ...(variant.googleServicesFile ? { googleServicesFile: variant.googleServicesFile } : {}),
     },
     web: {
+      name: "DevOne",
       output: "single",
       favicon: "./assets/images/favicon.png",
     },

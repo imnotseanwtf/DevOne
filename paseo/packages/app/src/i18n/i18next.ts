@@ -1,5 +1,6 @@
 import { createInstance, type BackendModule } from "i18next";
 import { initReactI18next } from "react-i18next";
+import { brandResources } from "./brand";
 import { observeI18nInit } from "./init";
 import { en } from "./resources/en";
 
@@ -9,7 +10,8 @@ import { en } from "./resources/en";
 const bundledTranslations: BackendModule = {
   type: "backend",
   init() {},
-  read(language, _namespace, callback) {
+  read(language, _namespace, done) {
+    const callback: typeof done = (error, resources) => done(error, brandResources(resources));
     switch (language) {
       case "en":
         callback(null, en);
@@ -56,7 +58,7 @@ observeI18nInit(
       lng: "en",
       partialBundledLanguages: true,
       resources: {
-        en: { translation: en },
+        en: { translation: brandResources(en) },
       },
       interpolation: {
         escapeValue: false,

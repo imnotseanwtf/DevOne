@@ -44,6 +44,13 @@ function chipColor(seed: string): string {
   return CHIP_COLORS[hash % CHIP_COLORS.length]!;
 }
 
+/** Two letters for a project tile, as JetBrains IDEs draw them: `felco-app` → `FA`. */
+function initials(name: string): string {
+  const words = name.split(/[\s._-]+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0]![0]! + words[1]![0]! : (words[0] ?? '').slice(0, 2);
+  return letters.toUpperCase() || '·';
+}
+
 /** The chosen project's chats as Paseo reports them, or why there are none to show. */
 export function ChatList({
   project,
@@ -337,11 +344,11 @@ function ChatRow({
     >
       <span className='text-muted-foreground flex items-center gap-2 text-[11.5px] font-normal'>
         <span
-          className='flex size-[15px] shrink-0 items-center justify-center rounded-[4px] text-[8.5px] font-semibold text-white'
+          className='flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-sm px-0.5 text-[8.5px] leading-none font-semibold tracking-tight text-white'
           style={{ background: chipColor(project || chat.key) }}
           aria-hidden='true'
         >
-          {project.slice(0, 1).toUpperCase() || '·'}
+          {initials(project)}
         </span>
         <span className='min-w-0 flex-1 truncate'>{project}</span>
         <ChatState chat={chat} />

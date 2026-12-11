@@ -10,6 +10,10 @@ export const THEMES = [
     value: 'devone'
   },
   {
+    name: 'JetBrains',
+    value: 'jetbrains'
+  },
+  {
     name: 'Claude',
     value: 'claude'
   },

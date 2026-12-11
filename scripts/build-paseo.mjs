@@ -55,6 +55,55 @@ for (const name of fs.existsSync(scope) ? fs.readdirSync(scope) : []) {
   }
 }
 
+// npm also installs @getpaseo/plugin's optional React Native peer, and with it Metro, Babel and
+// Hermes (about 190 MB). The daemon never loads them: remove every top-level package that no
+// Paseo package reaches through its dependencies, optional dependencies or required peers.
+const modules = path.join(staging, 'node_modules');
+const readPackage = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+/** Where Node finds `name` from the package in `from`: its own node_modules first, then up. */
+function resolvePackage(name, from) {
+  for (let dir = from; dir.startsWith(staging); dir = path.dirname(dir)) {
+    const candidate = path.join(dir, 'node_modules', name);
+    if (fs.existsSync(path.join(candidate, 'package.json'))) return candidate;
+  }
+  return null;
+}
+const reached = new Set();
+const pending = Object.keys(dependencies).map((name) => [name, staging]);
+while (pending.length > 0) {
+  const [name, from] = pending.pop();
+  const dir = resolvePackage(name, from);
+  if (!dir || reached.has(dir)) continue;
+  reached.add(dir);
+  const pkg = readPackage(dir);
+  const peers = Object.keys(pkg.peerDependencies ?? {}).filter(
+    (peer) => !pkg.peerDependenciesMeta?.[peer]?.optional
+  );
+  for (const next of [
+    ...Object.keys(pkg.dependencies ?? {}),
+    ...Object.keys(pkg.optionalDependencies ?? {}),
+    ...peers
+  ]) {
+    pending.push([next, dir]);
+  }
+}
+for (const entry of fs.readdirSync(modules)) {
+  if (entry.startsWith('.')) continue;
+  const dirs = entry.startsWith('@')
+    ? fs.readdirSync(path.join(modules, entry)).map((name) => path.join(modules, entry, name))
+    : [path.join(modules, entry)];
+  for (const dir of dirs) {
+    if (!reached.has(dir)) fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (entry.startsWith('@') && fs.readdirSync(path.join(modules, entry)).length === 0) {
+    fs.rmdirSync(path.join(modules, entry));
+  }
+}
+const bin = path.join(modules, '.bin');
+for (const name of fs.existsSync(bin) ? fs.readdirSync(bin) : []) {
+  if (!fs.existsSync(path.join(bin, name))) fs.rmSync(path.join(bin, name)); // its package is gone
+}
+
 const page = path.join(staging, 'node_modules/@getpaseo/server/dist/server/web-ui/index.html');
 if (!fs.existsSync(page)) throw new Error('The built runtime has no web page');
 

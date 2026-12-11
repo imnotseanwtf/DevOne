@@ -4,6 +4,16 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- **JetBrains theme**: the JetBrains IDEs' New UI colours (Int UI Light and Dark) in JetBrains Mono, with blue as the one accent. The agents pick it up too.
+
+### Changed
+
+- Agents: project tiles in the sidebar show two letters, as JetBrains IDEs draw them (`felco-app` → FA).
+- Agents: the built-in Paseo calls itself DevOne. Strings about the `paseo` command and the Paseo mobile app keep the Paseo name, and the Paseo mobile app still pairs through DevOne's relay.
+- Desktop: the agents runtime is about 190 MB smaller (546 MB → 359 MB). The build leaves out React Native, Metro, Babel and Hermes, which the daemon never loads.
+
 ## [1.4.6] - 2026-12-11
 
 ### Added
