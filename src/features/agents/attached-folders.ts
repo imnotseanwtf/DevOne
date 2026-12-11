@@ -53,50 +53,108 @@ export function detachFolder(all: AttachedFolders, folder: string): AttachedFold
   return out;
 }
 
-const listeners = new Set<() => void>();
-let cachedRaw: string | null = null;
-let cached: AttachedFolders = {};
-const EMPTY: AttachedFolders = {};
+/**
+ * Chats moved to a DevOne project by hand, kept in this browser like folders:
+ * `{ [chatKey]: devoneProjectId }`. A moved chat shows under that project only.
+ */
+export const MOVED_CHATS_STORAGE_KEY = 'devone-agents-chat-projects';
+const MAX_MOVED_CHATS = 500;
 
-function read(): AttachedFolders {
-  let raw: string | null = null;
+export type MovedChats = Record<string, string>;
+
+/** Reads the stored value, dropping anything malformed. Never throws. */
+export function parseMovedChats(raw: string | null): MovedChats {
+  if (!raw) return {};
   try {
-    raw = localStorage.getItem(ATTACHED_FOLDERS_STORAGE_KEY);
-  } catch {}
-  if (raw !== cachedRaw) {
-    cachedRaw = raw;
-    cached = parseAttachedFolders(raw);
+    const data: unknown = JSON.parse(raw);
+    if (typeof data !== 'object' || data === null || Array.isArray(data)) return {};
+    const out: MovedChats = {};
+    for (const [chatKey, projectId] of Object.entries(data).slice(-MAX_MOVED_CHATS)) {
+      if (typeof projectId === 'string' && projectId && chatKey.length <= 1024) {
+        out[chatKey] = projectId;
+      }
+    }
+    return out;
+  } catch {
+    return {};
   }
-  return cached;
 }
 
-function write(next: AttachedFolders) {
-  try {
-    localStorage.setItem(ATTACHED_FOLDERS_STORAGE_KEY, JSON.stringify(next));
-  } catch {}
-  for (const listener of listeners) listener();
+/** Moves one chat to `projectId`, or back to automatic matching with null. */
+export function moveChat(all: MovedChats, chatKey: string, projectId: string | null): MovedChats {
+  const { [chatKey]: _previous, ...rest } = all;
+  if (!projectId) return rest;
+  return { ...rest, [chatKey]: projectId };
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  // Another tab changed them.
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === ATTACHED_FOLDERS_STORAGE_KEY) listener();
-  };
-  window.addEventListener('storage', onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener('storage', onStorage);
-  };
+/** One value in localStorage, shared by every component and kept in step across tabs. */
+function storedValue<T>(key: string, parse: (raw: string | null) => T, empty: T) {
+  const listeners = new Set<() => void>();
+  let cachedRaw: string | null = null;
+  let cached = empty;
+
+  function read(): T {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {}
+    if (raw !== cachedRaw) {
+      cachedRaw = raw;
+      cached = parse(raw);
+    }
+    return cached;
+  }
+
+  function write(next: T) {
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+    for (const listener of listeners) listener();
+  }
+
+  function subscribe(listener: () => void) {
+    listeners.add(listener);
+    // Another tab changed it.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === key) listener();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      listeners.delete(listener);
+      window.removeEventListener('storage', onStorage);
+    };
+  }
+
+  return { read, write, subscribe, server: () => empty };
 }
+
+const EMPTY_FOLDERS: AttachedFolders = {};
+const EMPTY_MOVED: MovedChats = {};
+const folderStore = storedValue(ATTACHED_FOLDERS_STORAGE_KEY, parseAttachedFolders, EMPTY_FOLDERS);
+const movedStore = storedValue(MOVED_CHATS_STORAGE_KEY, parseMovedChats, EMPTY_MOVED);
 
 /** Every attachment, with actions to change them. */
 export function useAttachedFolders() {
-  const all = useSyncExternalStore(subscribe, read, () => EMPTY);
+  const all = useSyncExternalStore(folderStore.subscribe, folderStore.read, folderStore.server);
   const attach = useCallback(
-    (projectId: string, folder: string) => write(attachFolder(read(), projectId, folder)),
+    (projectId: string, folder: string) =>
+      folderStore.write(attachFolder(folderStore.read(), projectId, folder)),
     []
   );
-  const detach = useCallback((folder: string) => write(detachFolder(read(), folder)), []);
+  const detach = useCallback(
+    (folder: string) => folderStore.write(detachFolder(folderStore.read(), folder)),
+    []
+  );
   return { all, attach, detach };
+}
+
+/** Chats moved by hand, with an action to move one. */
+export function useMovedChats() {
+  const moved = useSyncExternalStore(movedStore.subscribe, movedStore.read, movedStore.server);
+  const move = useCallback(
+    (chatKey: string, projectId: string | null) =>
+      movedStore.write(moveChat(movedStore.read(), chatKey, projectId)),
+    []
+  );
+  return { moved, move };
 }

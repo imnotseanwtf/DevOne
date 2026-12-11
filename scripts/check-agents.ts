@@ -5,7 +5,9 @@ import { probePaseo } from '../src/features/agents/probe';
 import {
   attachFolder,
   detachFolder,
-  parseAttachedFolders
+  moveChat,
+  parseAttachedFolders,
+  parseMovedChats
 } from '../src/features/agents/attached-folders';
 
 const LOCAL = 'http://127.0.0.1:6767';
@@ -546,8 +548,21 @@ assert.equal(parseUsage([{ ...usage, message: 'x'.repeat(2000) }])?.[0]?.message
   assert.deepEqual(parseAttachedFolders(JSON.stringify({ a: ['/x', '/x', 3, ''], b: 'no', c: [] })), { a: ['/x'] });
   assert.deepEqual(parseAttachedFolders('not json'), {});
   assert.deepEqual(parseAttachedFolders(JSON.stringify(['/x'])), {});
+
+  // A chat moved by hand belongs to that project only.
+  const moved = moveChat(moveChat({}, 's:3', 'a'), 's:1', 'b');
+  assert.deepEqual(moved, { 's:3': 'a', 's:1': 'b' });
+  const inA = chatsInProject(chats, ['https://github.com/acme/shop'], ['/w/notes'], {
+    chats: moved,
+    projectId: 'a'
+  });
+  assert.deepEqual(inA.map((chat) => chat.key), ['s:2', 's:3']);
+  assert.deepEqual(chatsInProject(chats, [], [], { chats: moved, projectId: 'b' }).map((chat) => chat.key), ['s:1']);
+  assert.deepEqual(moveChat(moved, 's:1', null), { 's:3': 'a' });
+  assert.deepEqual(parseMovedChats(JSON.stringify({ 's:1': 'a', 's:2': 4, 's:3': '' })), { 's:1': 'a' });
+  assert.deepEqual(parseMovedChats('[1]'), {});
 }
 
 process.stdout.write(
-  'Agents checks passed: address parsing, probing, pairing links, bridge messages and requests, attached folders, usage and the side panel\n'
+  'Agents checks passed: address parsing, probing, pairing links, bridge messages and requests, attached folders, moved chats, usage and the side panel\n'
 );

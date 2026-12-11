@@ -4,6 +4,16 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- Agents: right-click a chat in the sidebar to open it or move it to another DevOne project (kept in this browser, like attached folders).
+
+### Changed
+
+- Sidebar: opening and collapsing glide on an eased curve, and the agents frame resizes once instead of on every frame, so it no longer stutters.
+- Sign-in: a new person signing in with Clerk gets an account straight away (when this DevOne allows new accounts), without a second "Create account" step.
+- Desktop: the built-in Paseo uses DevOne's relay (relay.dev-one.site) instead of Paseo's public relay, and its pairing links open paseo.dev-one.site.
+
 ## [1.4.5] - 2026-12-10
 
 ### Added

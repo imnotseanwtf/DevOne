@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -12,6 +13,7 @@ import {
 import { useSelectedLayoutSegment, useRouter } from 'next/navigation';
 import { useRegisterActions } from 'kbar';
 import { useTheme } from 'next-themes';
+import { SIDEBAR_COLLAPSE_REM, SIDEBAR_DURATION_MS, useSidebar } from '@/components/ui/sidebar';
 import { useT } from '@/i18n/client';
 import { cn } from '@/lib/utils';
 import { agentsAvailable, type AgentsSetup } from '@/features/agents/agents-setup';
@@ -302,6 +304,30 @@ function useSidePanel(): SidePanel {
   );
 }
 
+/**
+ * The frame's width, held still while the sidebar opens or collapses. Resizing Paseo on every frame
+ * of the animation makes it stutter, so it is resized once: straight to its wider size when the
+ * sidebar collapses (the overflow is clipped), and only at the end when it opens.
+ */
+function useWidthHeldDuringSidebarMotion(container: HTMLElement | null): number | null {
+  const { state, isMobile } = useSidebar();
+  const [held, setHeld] = useState<number | null>(null);
+  const previous = useRef(state);
+  useLayoutEffect(() => {
+    if (previous.current === state) return;
+    previous.current = state;
+    if (isMobile || !container) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // The sidebar has not moved yet, so this is the width before the change.
+    const width = container.getBoundingClientRect().width;
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    setHeld(state === 'collapsed' ? width + SIDEBAR_COLLAPSE_REM * rem : width);
+    const timer = setTimeout(() => setHeld(null), SIDEBAR_DURATION_MS + 40);
+    return () => clearTimeout(timer);
+  }, [state, isMobile, container]);
+  return held;
+}
+
 /** The agent frame: loaded once, then only hidden while other pages are shown. */
 export function AgentFrame({
   projects,
@@ -316,7 +342,9 @@ export function AgentFrame({
   // The pages the side panel's + offers: the sidebar's, less Agents itself.
   const pages = useProjectPages(projects, agents).filter((page) => page.url !== '/agents');
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
-  const [containerWidth, setContainerWidth] = useState(0);
+  const [observedWidth, setContainerWidth] = useState(0);
+  const heldWidth = useWidthHeldDuringSidebarMotion(container);
+  const containerWidth = heldWidth ?? observedWidth;
   useEffect(() => {
     if (!container) return;
     const observer = new ResizeObserver(([entry]) => {
@@ -346,24 +374,29 @@ export function AgentFrame({
     <div
       ref={setContainer}
       className={cn(
-        'bg-background absolute inset-x-0 top-(--titlebar-height) bottom-0 z-10 flex',
+        'bg-background absolute inset-x-0 top-(--titlebar-height) bottom-0 z-10 flex overflow-hidden',
         !onAgents && 'invisible'
       )}
       inert={!onAgents}
     >
-      <div className='min-w-0 flex-1'>
-        {/* Paseo needs its full application capabilities. */}
-        {/* oxlint-disable-next-line jsx-a11y/iframe-has-title, react/iframe-missing-sandbox */}
-        <iframe
-          ref={setFrame}
-          key={key}
-          className='block h-full w-full border-0'
-          title={t('agents.frameTitle')}
-          src={frameSrc}
-          allow='clipboard-read; clipboard-write; microphone; local-network-access; loopback-network'
-        />
+      <div
+        className='flex h-full min-w-0 flex-1'
+        style={heldWidth ? { flex: 'none', width: heldWidth } : undefined}
+      >
+        <div className='min-w-0 flex-1'>
+          {/* Paseo needs its full application capabilities. */}
+          {/* oxlint-disable-next-line jsx-a11y/iframe-has-title, react/iframe-missing-sandbox */}
+          <iframe
+            ref={setFrame}
+            key={key}
+            className='block h-full w-full border-0'
+            title={t('agents.frameTitle')}
+            src={frameSrc}
+            allow='clipboard-read; clipboard-write; microphone; local-network-access; loopback-network'
+          />
+        </div>
+        {containerWidth > 0 && <AgentSidePanel pages={pages} containerWidth={containerWidth} />}
       </div>
-      {containerWidth > 0 && <AgentSidePanel pages={pages} containerWidth={containerWidth} />}
     </div>
   );
 }

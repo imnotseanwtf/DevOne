@@ -6,7 +6,9 @@ const {
   seedScript,
   pairingLink,
   freePort,
-  withThemePlugin
+  withThemePlugin,
+  DEVONE_RELAY,
+  DEVONE_PASEO_WEB
 } = require('./paseo');
 
 // The relay setting is "host:port"; anything else means remote access is off.
@@ -187,7 +189,20 @@ assert.deepEqual(config.plugins.devone, {
   enabled: true
 });
 assert.deepEqual(config.plugins.mine, { enabled: true });
-assert.deepEqual(config.daemon, { listen: 'x', relay: { enabled: false } }, 'relay starts off');
+assert.deepEqual(
+  config.daemon,
+  { listen: 'x', relay: { enabled: false, endpoint: DEVONE_RELAY, useTls: true } },
+  "relay starts off, and goes to DevOne's relay"
+);
+assert.deepEqual(config.app, { baseUrl: DEVONE_PASEO_WEB }, "pairing links open DevOne's page");
+// The Mobile switch's choice is kept; an old Paseo relay address is replaced.
+assert.deepEqual(
+  withThemePlugin(
+    { daemon: { relay: { enabled: true, endpoint: 'relay.paseo.sh:443', useTls: true } } },
+    '/t'
+  ).daemon.relay,
+  { enabled: true, endpoint: DEVONE_RELAY, useTls: true }
+);
 assert.equal(withThemePlugin({}, '/t').version, 1);
 assert.equal(
   withThemePlugin({ daemon: { relay: { enabled: true } } }, '/t').daemon.relay.enabled,

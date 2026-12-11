@@ -8,6 +8,12 @@ const path = require('node:path');
 const DEFAULT_PORT = 31338;
 const START_TIMEOUT_MS = 45_000;
 
+// DevOne's own relay and Paseo web page (deploy/cloudflare). The built-in Paseo connects through
+// them instead of Paseo's public relay, and its pairing links open DevOne's page. Paseo's Mobile
+// switch still turns relay on and off; a "relay" in config.json overrides the address.
+const DEVONE_RELAY = 'relay.dev-one.site:443';
+const DEVONE_PASEO_WEB = 'https://paseo.dev-one.site';
+
 /** The "relay" setting as "host:port", or '' when remote access is off. */
 function relayEndpoint(value) {
   const typed = typeof value === 'string' ? value.trim() : '';
@@ -134,14 +140,23 @@ function seedScript({ serverId, port, password, mode, parentOrigin }) {
   return `(${saveConnection})(${data})`;
 }
 
-/** Paseo's config.json with DevOne's theme plugin switched on. */
+/** Paseo's config.json with DevOne's theme plugin switched on and DevOne's relay. */
 function withThemePlugin(config, pluginDir) {
   const relay = config.daemon?.relay ?? {};
   return {
     version: 1,
     ...config,
-    // Paseo treats a missing value as "on"; start with relay off until the person enables it.
-    daemon: { ...config.daemon, relay: { ...relay, enabled: relay.enabled ?? false } },
+    daemon: {
+      ...config.daemon,
+      relay: {
+        ...relay,
+        // Paseo treats a missing value as "on"; start with relay off until the person enables it.
+        enabled: relay.enabled ?? false,
+        endpoint: DEVONE_RELAY,
+        useTls: DEVONE_RELAY.endsWith(':443')
+      }
+    },
+    app: { ...config.app, baseUrl: DEVONE_PASEO_WEB },
     pluginsEnabled: true,
     plugins: {
       ...config.plugins,
@@ -257,6 +272,8 @@ async function startPaseo({ dataDir, relay, password, log }) {
     port,
     password,
     relay,
+    /** Where relay connects when on: the config.json override, else DevOne's relay. */
+    relayEndpoint: relay || DEVONE_RELAY,
     serverId: fs.readFileSync(path.join(home, 'server-id'), 'utf8').trim(),
     pairingLink: async () =>
       pairingLink(await command(['daemon', 'pair', '--relay', '--json', '--home', home])),
@@ -266,6 +283,8 @@ async function startPaseo({ dataDir, relay, password, log }) {
 
 module.exports = {
   relayEndpoint,
+  DEVONE_RELAY,
+  DEVONE_PASEO_WEB,
   paseoEnv,
   seedScript,
   pairingLink,

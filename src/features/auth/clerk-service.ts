@@ -99,7 +99,7 @@ async function resolveIdentity(
     return { ok: true, userId: existing.id };
   }
 
-  if (intent === 'signin') return { ok: false, reason: 'unknown' };
+  // A new person is signed up on their first sign-in, when this DevOne allows new accounts.
   const registration = await clerkRegistrationDecision(transaction);
   if (
     registration === 'bootstrap-disabled' ||

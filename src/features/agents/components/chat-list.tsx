@@ -5,13 +5,23 @@ import { Icons } from '@/components/icons';
 import type { FabProject } from '@/components/layout/project-switcher-fab';
 import { Button } from '@/components/ui/button';
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu';
+import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAttachedFolders } from '@/features/agents/attached-folders';
+import { useAttachedFolders, useMovedChats } from '@/features/agents/attached-folders';
 import { chatAge, chatsInProject, type PaseoChat } from '@/features/agents/bridge';
 import { useAgentFrame } from '@/features/agents/components/agent-frame-provider';
 import { useT } from '@/i18n/client';
@@ -37,9 +47,12 @@ function chipColor(seed: string): string {
 /** The chosen project's chats as Paseo reports them, or why there are none to show. */
 export function ChatList({
   project,
+  projects,
   onOpen
 }: {
   project: FabProject | null;
+  /** Every project a chat can be moved to. */
+  projects: readonly FabProject[];
   onOpen: (key: string) => void;
 }) {
   const t = useT();
@@ -48,6 +61,19 @@ export function ChatList({
   const { listed, listTimedOut, connected, chats, activeKey } = bridge;
   const attached = useAttachedFolders();
   const folders = project ? (attached.all[project.id] ?? []) : [];
+  const { moved, move } = useMovedChats();
+  const movedHere = project ? { chats: moved, projectId: project.id } : null;
+  const withMenu = (chat: PaseoChat, row: React.ReactElement) => (
+    <ChatMenu
+      chat={chat}
+      projects={projects}
+      movedTo={Object.hasOwn(moved, chat.key) ? moved[chat.key] : undefined}
+      onOpen={() => onOpen(chat.key)}
+      onMove={(projectId) => move(chat.key, projectId)}
+    >
+      {row}
+    </ChatMenu>
+  );
   const sidebar = useSidebar();
   // Collapsed to icons: each chat is its project's initial, its title on hover.
   const collapsed = sidebar.state === 'collapsed' && !sidebar.isMobile;
@@ -55,16 +81,21 @@ export function ChatList({
   if (collapsed) {
     if (!listed) return null;
     const list =
-      project && !showAll ? chatsInProject(chats, project.repositoryUrls, folders) : chats;
+      project && !showAll
+        ? chatsInProject(chats, project.repositoryUrls, folders, movedHere)
+        : chats;
     return (
       <SidebarMenu className='gap-0.5'>
         {list.map((chat) => (
           <SidebarMenuItem key={chat.key}>
-            <CompactChatRow
-              chat={chat}
-              active={onAgents && chat.key === activeKey}
-              onClick={() => onOpen(chat.key)}
-            />
+            {withMenu(
+              chat,
+              <CompactChatRow
+                chat={chat}
+                active={onAgents && chat.key === activeKey}
+                onClick={() => onOpen(chat.key)}
+              />
+            )}
           </SidebarMenuItem>
         ))}
       </SidebarMenu>
@@ -85,17 +116,20 @@ export function ChatList({
     );
   }
 
-  const own = project ? chatsInProject(chats, project.repositoryUrls, folders) : chats;
+  const own = project ? chatsInProject(chats, project.repositoryUrls, folders, movedHere) : chats;
   const others = chats.length - own.length;
   const renderRows = (list: readonly PaseoChat[]) => (
     <SidebarMenu className='gap-0.5'>
       {list.map((chat) => (
         <SidebarMenuItem key={chat.key}>
-          <ChatRow
-            chat={chat}
-            active={onAgents && chat.key === activeKey}
-            onClick={() => onOpen(chat.key)}
-          />
+          {withMenu(
+            chat,
+            <ChatRow
+              chat={chat}
+              active={onAgents && chat.key === activeKey}
+              onClick={() => onOpen(chat.key)}
+            />
+          )}
         </SidebarMenuItem>
       ))}
     </SidebarMenu>
@@ -211,6 +245,67 @@ function FolderAction({
       {!detach && <Icons.link aria-hidden='true' className='size-3!' />}
       {detach ? t('agents.detachFolderShort') : t('agents.attachFolderShort')}
     </Button>
+  );
+}
+
+/** Right-click a chat to open it or move it to another DevOne project. */
+function ChatMenu({
+  chat,
+  projects,
+  movedTo,
+  onOpen,
+  onMove,
+  children
+}: {
+  chat: PaseoChat;
+  projects: readonly FabProject[];
+  /** The project it was moved to by hand, if any. */
+  movedTo: string | undefined;
+  onOpen: () => void;
+  onMove: (projectId: string | null) => void;
+  children: React.ReactElement;
+}) {
+  const t = useT();
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger render={children} />
+      <ContextMenuContent className='w-56'>
+        <ContextMenuItem onClick={onOpen}>
+          <Icons.externalLink aria-hidden='true' />
+          {t('agents.chatMenu.open')}
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuSub>
+          <ContextMenuSubTrigger>
+            <Icons.folder aria-hidden='true' />
+            {t('agents.chatMenu.moveTo')}
+          </ContextMenuSubTrigger>
+          <ContextMenuSubContent className='max-h-72 w-52'>
+            {projects.length === 0 && (
+              <ContextMenuItem disabled>{t('agents.chatMenu.noProjects')}</ContextMenuItem>
+            )}
+            {projects.map((target) => (
+              <ContextMenuItem
+                key={target.id}
+                disabled={target.id === movedTo}
+                onClick={() => onMove(target.id)}
+              >
+                <span className='min-w-0 flex-1 truncate'>{target.name}</span>
+                {target.id === movedTo && <Icons.check aria-hidden='true' className='ml-auto' />}
+              </ContextMenuItem>
+            ))}
+          </ContextMenuSubContent>
+        </ContextMenuSub>
+        {movedTo && (
+          <ContextMenuItem onClick={() => onMove(null)}>
+            <Icons.refresh aria-hidden='true' />
+            <span className='min-w-0 flex-1 truncate' title={chat.project}>
+              {t('agents.chatMenu.automatic')}
+            </span>
+          </ContextMenuItem>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 

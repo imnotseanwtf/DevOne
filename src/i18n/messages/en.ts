@@ -56,6 +56,12 @@ export const en = {
     chatsAttachHint: 'Show all chats, then press Attach on a folder to add its chats here.',
     attachFolder: 'Attach to {project}',
     attachFolderShort: 'Attach',
+    chatMenu: {
+      open: 'Open chat',
+      moveTo: 'Move to project',
+      automatic: 'Back to its own project',
+      noProjects: 'No projects yet'
+    },
     detachFolder: 'Detach {folder} from {project}',
     detachFolderShort: 'Detach',
     remoteHint:

@@ -21,7 +21,7 @@ password portion of both database URLs; keep `POSTGRES_PASSWORD` as the unencode
 Bootstrap the first administrator explicitly:
 
 1. Set `DEVONE_ALLOW_BOOTSTRAP=true`.
-2. Start DevOne and sign in with GitHub or GitLab. If Clerk is configured, choose **Continue with Clerk**, then **Create account**.
+2. Start DevOne and sign in with GitHub or GitLab. If Clerk is configured, choose **Continue with Clerk**; a new account is created on first sign-in.
 3. Set `DEVONE_ALLOW_BOOTSTRAP=false` and restart the web service.
 
 Bootstrap and new-user registration both default to disabled, so an internet visitor cannot claim
@@ -31,7 +31,7 @@ Optional controls:
 
 - `DEVONE_AUTH_PROVIDERS`: comma-separated `github,gitlab` values.
 - `DEVONE_ALLOW_BOOTSTRAP`: temporarily permits the first login to become administrator.
-- `DEVONE_ALLOW_REGISTRATION`: allows additional eligible users to register. Defaults to `false`.
+- `DEVONE_ALLOW_REGISTRATION`: lets new people get an account the first time they sign in. Defaults to `false`.
 - `DEVONE_TRUST_PROXY`: set `true` only when the reverse proxy overwrites `X-Forwarded-For`.
 - `DEVONE_POSTGRES_PORT` and `DEVONE_REDIS_PORT`: localhost-bound development ports.
 
@@ -120,7 +120,9 @@ If either change occurred, restore the backup before rolling back to an older re
    then test **Continue with Clerk** in a fresh browser session. Linking keeps the account's role,
    projects and connected repositories. Other existing users follow the same steps.
 
-**Create account** follows the normal bootstrap and registration settings. If your installation
+Signing in with a Clerk account that has no DevOne account creates one, following the normal
+bootstrap and registration settings. Link Clerk to existing accounts first (step 4), or their
+owners get a second, empty account. If your installation
 requires GitHub organization or GitLab group membership, Clerk-only registration is unavailable.
 Existing linked users must keep the original Git connection and a token that can read membership.
 Complete Clerk linking before changing the sign-in GitLab URL. The original GitLab host is part

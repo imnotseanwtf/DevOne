@@ -2,8 +2,6 @@ import { DevOneMark } from '@/components/brand/devone-mark';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ClerkButton } from '@/features/auth/components/clerk-button';
-import { clerkRegistrationDecision } from '@/features/auth/clerk-service';
 import { getClerkConfig } from '@/lib/auth/clerk';
 import { afterSignInPath } from '@/lib/auth/desktop-login';
 import { getT } from '@/i18n/server';
@@ -47,9 +45,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         ? knownError[clerkStatus as keyof typeof knownError]
         : 'auth.clerk.unavailable'
       : null;
-  const registration =
-    clerkStatus === 'unknown' && clerk ? await clerkRegistrationDecision() : null;
-
   return (
     <main className='bg-background text-foreground flex min-h-svh items-center justify-center p-4'>
       <Card className='w-full max-w-md shadow-sm'>
@@ -71,18 +66,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                 </Button>
               </form>
               {clerkError && (
-                <Alert variant={clerkStatus === 'unknown' ? 'default' : 'destructive'}>
-                  <AlertDescription>
-                    {t(clerkError)}
-                    {registration === 'organization' && ' ' + t('auth.clerk.organization')}
-                    {(registration === 'bootstrap-disabled' ||
-                      registration === 'registration-disabled') &&
-                      ' ' + t('auth.clerk.registrationDisabled')}
-                  </AlertDescription>
+                <Alert variant='destructive'>
+                  <AlertDescription>{t(clerkError)}</AlertDescription>
                 </Alert>
-              )}
-              {(registration === 'admin' || registration === 'member') && (
-                <ClerkButton intent='register' />
               )}
             </div>
           ) : (

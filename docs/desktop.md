@@ -70,11 +70,14 @@ a password the app creates and keeps like its other secrets. Its data is in the 
 the data folder, apart from any Paseo you installed yourself. Claude Code, Codex and other agents
 are not included: install and sign in to them as usual. Quitting DevOne stops them.
 
-Relay starts off. To pair Paseo's phone app, turn on relay under **Settings → Mobile** on the
-Agents page (Paseo's own relay), then use **Pair a device** there or **Agents → Remote access…**.
+Relay starts off. Turn it on under **Settings → Mobile** on the Agents page, then use **Pair a
+device** there or **Agents → Remote access…**. The built-in Paseo connects through DevOne's relay
+(`relay.dev-one.site:443`), and pairing links open DevOne's Paseo page (`https://paseo.dev-one.site`),
+both from `deploy/cloudflare` (see [agents.md](agents.md)). DevOne writes these into Paseo's
+`config.json` at every start, so changing them in Paseo's settings does not last.
 
-To control this computer from DevOne on the web through your own relay, set it in `config.json`
-(see [agents.md](agents.md) to run one) and restart. This overrides the switch in Paseo's settings:
+To use a different relay, set it in `config.json` and restart. This also overrides the switch in
+Paseo's settings:
 
 ```json
 { "relay": "relay.example.com:443" }

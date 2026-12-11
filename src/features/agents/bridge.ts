@@ -258,17 +258,24 @@ export function newChatTarget(webUrls: readonly string[], folders: readonly stri
   return keys.length > 0 ? `${PASEO_OPEN_NEW}:${keys.join(' ')}` : PASEO_OPEN_NEW;
 }
 
-/** A project's chats: those in one of its repositories or in a folder attached to it. */
+/**
+ * A project's chats: those in one of its repositories or in a folder attached to it. A chat moved
+ * by hand belongs to the project it was moved to and no other.
+ */
 export function chatsInProject(
   chats: readonly PaseoChat[],
   webUrls: readonly string[],
-  folders: readonly string[]
+  folders: readonly string[],
+  /** Chats moved by hand (`{ [chatKey]: projectId }`) and the project being shown. */
+  moved: { chats: Readonly<Record<string, string>>; projectId: string } | null = null
 ): PaseoChat[] {
   const inRepository = new Set(chatsInRepositories(chats, webUrls).map((chat) => chat.key));
   const attached = new Set(folders);
-  return chats.filter(
-    (chat) => inRepository.has(chat.key) || (chat.folder !== undefined && attached.has(chat.folder))
-  );
+  return chats.filter((chat) => {
+    const movedTo = moved && Object.hasOwn(moved.chats, chat.key) ? moved.chats[chat.key] : null;
+    if (movedTo) return movedTo === moved!.projectId;
+    return inRepository.has(chat.key) || (chat.folder !== undefined && attached.has(chat.folder));
+  });
 }
 
 /** The chats working in one of a project's repositories. */

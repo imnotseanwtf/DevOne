@@ -443,7 +443,7 @@ try {
     await assert.rejects(() => clearConnectionToken(owner.id, connection.id), /sign in/i);
     const competing = clerkIdentity('competing-link', 'smoke-owner');
     const projectBeforeClerk = await prisma.project.findUnique({ where: { id: project.id } });
-    assert.deepEqual(await resolveClerkSignIn(competing, 'signin'), { ok: false, reason: 'unknown' });
+    assert.deepEqual(await resolveClerkSignIn(competing, 'signin'), { ok: false, reason: 'registration-disabled' });
     assert.deepEqual(await resolveClerkSignIn(competing, 'register'), { ok: false, reason: 'registration-disabled' });
     const linked = await Promise.all([owner.id, other.id].map((id) => resolveClerkSignIn(competing, 'link', id)));
     assert.equal(linked.filter((result) => result.ok).length, 1);

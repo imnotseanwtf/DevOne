@@ -22,7 +22,7 @@ import {
   SidebarRail,
   useSidebar
 } from '@/components/ui/sidebar';
-import { useAttachedFolders } from '@/features/agents/attached-folders';
+import { useAttachedFolders, useMovedChats } from '@/features/agents/attached-folders';
 import {
   chatsInProject,
   PASEO_OPEN_ADD_PROJECT,
@@ -62,8 +62,12 @@ export default function AppSidebar({
   const [projectOpen, toggleProject] = useSectionOpen('project');
   const attachedFolders = useAttachedFolders().all;
   const selectedFolders = selected ? (attachedFolders[selected.id] ?? []) : [];
+  const movedChats = useMovedChats().moved;
   const ownChats = selected
-    ? chatsInProject(frame.bridge.chats, selected.repositoryUrls, selectedFolders)
+    ? chatsInProject(frame.bridge.chats, selected.repositoryUrls, selectedFolders, {
+        chats: movedChats,
+        projectId: selected.id
+      })
     : [];
 
   // Choosing another DevOne project on the Agents page opens that project's latest chat, unless
@@ -148,7 +152,12 @@ export default function AppSidebar({
         {frame.agentsAvailable && (
           <SidebarGroup className='no-scrollbar min-h-24 flex-1 overflow-y-auto py-0'>
             {/* Keyed so that Show all ends when another project is chosen. */}
-            <ChatList key={selected?.id ?? ''} project={selected} onOpen={openInPaseo} />
+            <ChatList
+              key={selected?.id ?? ''}
+              project={selected}
+              projects={projects}
+              onOpen={openInPaseo}
+            />
           </SidebarGroup>
         )}
 

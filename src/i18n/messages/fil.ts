@@ -62,6 +62,12 @@ export const fil: MessageShape<typeof en> = {
       'Ipakita ang lahat ng chat, saka pindutin ang Ikabit sa isang folder para maidagdag dito ang mga chat nito.',
     attachFolder: 'Ikabit sa {project}',
     attachFolderShort: 'Ikabit',
+    chatMenu: {
+      open: 'Buksan ang chat',
+      moveTo: 'Ilipat sa project',
+      automatic: 'Ibalik sa sarili nitong project',
+      noProjects: 'Wala pang project'
+    },
     detachFolder: 'Tanggalin ang {folder} sa {project}',
     detachFolderShort: 'Tanggalin',
     remoteHint:
