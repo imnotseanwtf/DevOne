@@ -4,6 +4,8 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.6] - 2026-12-11
+
 ### Added
 
 - Agents: right-click a chat in the sidebar to open it or move it to another DevOne project (kept in this browser, like attached folders).
