@@ -50,7 +50,7 @@ import {
 } from '../src/features/database/service';
 
 const prisma = getPrisma();
-const smokeIds = ['devone-db-smoke-owner', 'devone-db-smoke-other'];
+const smokeIds = ['devone-db-smoke-owner', 'devone-db-smoke-other', 'devone-db-smoke-legacy-admin'];
 const rateLimitKey = 'devone-db-smoke-rate-limit';
 const clerkIssuer = 'https://clerk-smoke.example.test';
 const clerkIdentity = (sub: string, username = 'SMOKE OWNER') => ({
@@ -441,6 +441,29 @@ try {
     });
     assert.equal((await listConnections(owner.id))[0].canRemoveToken, false);
     await assert.rejects(() => clearConnectionToken(owner.id, connection.id), /sign in/i);
+    // Desktop's built-in database from before Clerk: its owner's first Clerk sign-in takes over the
+    // oldest administrator, and only while no account has a Clerk link.
+    const legacyAdmin = await prisma.user.create({
+      data: {
+        provider: GitProvider.GITHUB,
+        providerUserId: smokeIds[2],
+        username: 'smoke-legacy-admin',
+        role: 'ADMIN',
+        createdAt: new Date(0)
+      }
+    });
+    assert.deepEqual(await resolveClerkSignIn(clerkIdentity('legacy-owner'), 'signin'), { ok: false, reason: 'registration-disabled' });
+    process.env.DEVONE_SINGLE_OWNER = 'true';
+    try {
+      assert.deepEqual(await resolveClerkSignIn(clerkIdentity('legacy-owner'), 'signin'), { ok: true, userId: legacyAdmin.id });
+      const claimed = await prisma.user.findUniqueOrThrow({ where: { id: legacyAdmin.id } });
+      assert.deepEqual([claimed.clerkIssuer, claimed.clerkUserId, claimed.role, claimed.username], [clerkIssuer, 'legacy-owner', 'ADMIN', 'smoke-legacy-admin']);
+      assert.deepEqual(await resolveClerkSignIn(clerkIdentity('legacy-owner'), 'signin'), { ok: true, userId: legacyAdmin.id });
+      assert.deepEqual(await resolveClerkSignIn(clerkIdentity('legacy-stranger'), 'signin'), { ok: false, reason: 'registration-disabled' });
+    } finally {
+      delete process.env.DEVONE_SINGLE_OWNER;
+      await prisma.user.delete({ where: { id: legacyAdmin.id } });
+    }
     const competing = clerkIdentity('competing-link', 'smoke-owner');
     const projectBeforeClerk = await prisma.project.findUnique({ where: { id: project.id } });
     assert.deepEqual(await resolveClerkSignIn(competing, 'signin'), { ok: false, reason: 'registration-disabled' });

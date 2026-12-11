@@ -57,6 +57,22 @@ async function refusalFor(
   }
 }
 
+/** The single owner's oldest administrator, while no account has a link to this Clerk. */
+async function unlinkedOwner(
+  transaction: Prisma.TransactionClient,
+  issuer: string
+): Promise<User | null> {
+  if (process.env.DEVONE_SINGLE_OWNER !== 'true') return null;
+  const linked = await transaction.user.count({
+    where: { clerkIssuer: issuer, clerkUserId: { not: null } }
+  });
+  if (linked > 0) return null;
+  return transaction.user.findFirst({
+    where: { role: UserRole.ADMIN, clerkUserId: null, demoExpiresAt: null },
+    orderBy: { createdAt: 'asc' }
+  });
+}
+
 function slug(value: string | null): string {
   return (value ?? '')
     .toLowerCase()
@@ -97,6 +113,20 @@ async function resolveIdentity(
       data: { lastLoginAt: new Date(), updatedAt: existing.updatedAt }
     });
     return { ok: true, userId: existing.id };
+  }
+
+  // Desktop's built-in database belongs to one person. Made before Desktop used Clerk, it has
+  // accounts but none with a Clerk link, and its owner would be refused as a new person: the
+  // first Clerk sign-in takes over its administrator instead.
+  const owner = await unlinkedOwner(transaction, identity.issuer);
+  if (owner) {
+    const refusal = await refusalFor(owner, transaction);
+    if (refusal) return { ok: false, reason: refusal };
+    await transaction.user.update({
+      where: { id: owner.id },
+      data: { ...clerk, lastLoginAt: new Date(), updatedAt: owner.updatedAt }
+    });
+    return { ok: true, userId: owner.id, linked: true };
   }
 
   // A new person is signed up on their first sign-in, when this DevOne allows new accounts.

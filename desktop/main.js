@@ -234,6 +234,8 @@ async function startLocalServer(config) {
     : path.join(__dirname, 'server');
 
   let databaseUrl = customDatabaseUrl(config);
+  // The built-in database is this person's alone; a PostgreSQL they connect may be shared.
+  const singleOwner = !databaseUrl;
   stage('database', databaseUrl ? 'Connecting to database' : 'Starting database');
   if (!databaseUrl) {
     database = await startDatabase({
@@ -268,6 +270,8 @@ async function startLocalServer(config) {
       // A local, single-owner app: the first person to sign in becomes its
       // administrator, and it's never the public demo.
       DEVONE_ALLOW_BOOTSTRAP: 'true',
+      // Lets the owner of a database from before Clerk sign in with Clerk (clerk-service.ts).
+      ...(singleOwner ? { DEVONE_SINGLE_OWNER: 'true' } : {}),
       DEVONE_DEMO_MODE: 'false',
       DEVONE_LANDING_PAGE: 'false'
     }
@@ -570,6 +574,7 @@ function connectionState() {
     ready: current.ready,
     checking: current.checking,
     waiting: Boolean(signInAttempt),
+    signInUrl: signInAttempt?.url ?? null,
     canChange: !process.env.DEVONE_URL
   };
 }
@@ -760,6 +765,10 @@ function createRemoteWindow(address) {
 ipcMain.handle('connection:get', (event) =>
   fromPage(event, mainWindow, 'connect') ? connectionState() : null
 );
+ipcMain.handle('connection:copy-link', (event) => {
+  if (!fromPage(event, mainWindow, 'connect') || !signInAttempt?.url) return false;
+  return copyText(signInAttempt.url);
+});
 ipcMain.handle('connection:settings', (event) => {
   if (fromPage(event, mainWindow, 'connect') && !process.env.DEVONE_URL) void openSettings();
 });
@@ -783,7 +792,19 @@ ipcMain.handle('connection:sign-in', async (event) => {
   )
     return;
   const { origin } = connection;
-  const attempt = { ...startSignIn({ origin, openExternal }), controller: new AbortController() };
+  // The link stays on the card while Desktop waits, to open in another browser on this computer.
+  const attempt = { controller: new AbortController(), url: null };
+  Object.assign(
+    attempt,
+    startSignIn({
+      origin,
+      openExternal: (address) => {
+        attempt.url = address;
+        sendConnectionState();
+        return openExternal(address);
+      }
+    })
+  );
   signInAttempt = attempt;
   connection.error = '';
   sendConnectionState();

@@ -4,6 +4,14 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- Desktop: while Desktop waits for browser sign-in, the sign-in card shows the link with **Copy link**, to open it in another browser on the same computer.
+
+### Fixed
+
+- Desktop: someone whose built-in workspace dates from before Clerk sign-in (signed in with GitHub or GitLab) was refused after updating with "Account creation is disabled for this installation". Their first Clerk sign-in now takes over the workspace's administrator account, only on the built-in database and only while no account there has a Clerk link yet.
+
 ## [1.4.7] - 2026-12-11
 
 ### Added

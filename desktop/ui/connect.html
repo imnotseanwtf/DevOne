@@ -46,12 +46,16 @@
         border-radius: var(--r-ctl);
         background: var(--surface);
       }
+      .server[hidden] {
+        display: none;
+      }
       .server span {
         display: block;
         color: var(--muted);
         font-size: 12px;
       }
-      #server {
+      #server,
+      #signInUrl {
         font-family: 'Geist Mono', monospace;
         font-size: 13px;
         overflow-wrap: anywhere;
@@ -157,6 +161,13 @@
         </div>
         <button id="settings" class="link" hidden>Change</button>
       </div>
+      <div class="server" id="linkBox" hidden>
+        <div>
+          <span>Browser didn't open, or want another one? Open this link in any browser here.</span>
+          <p id="signInUrl"></p>
+        </div>
+        <button id="copyLink" class="link">Copy link</button>
+      </div>
       <div class="wait" id="wait" hidden></div>
       <p id="status" role="status" aria-live="polite"></p>
       <div class="actions">
@@ -166,7 +177,7 @@
       </div>
     </main>
     <script>
-      const { get, retry, signIn, cancel, settings, onState } = window.devoneConnection;
+      const { get, retry, signIn, cancel, copyLink, settings, onState } = window.devoneConnection;
       const element = (id) => document.getElementById(id);
       function render(state) {
         if (!state) return;
@@ -185,11 +196,18 @@
         element('wait').hidden = !(state.waiting || state.checking);
         element('retry').hidden = !state.error || state.checking || state.waiting;
         element('settings').hidden = !state.canChange;
+        element('linkBox').hidden = !(state.waiting && state.signInUrl);
+        element('signInUrl').textContent = state.signInUrl ?? '';
       }
       element('signIn').onclick = () => void signIn();
       element('cancel').onclick = () => void cancel();
       element('retry').onclick = () => void retry();
       element('settings').onclick = () => void settings();
+      element('copyLink').onclick = async () => {
+        const button = element('copyLink');
+        button.textContent = (await copyLink()) ? 'Copied' : 'Copy failed';
+        setTimeout(() => (button.textContent = 'Copy link'), 2000);
+      };
       get().then(render);
       onState(render);
     </script>

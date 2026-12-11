@@ -15,6 +15,7 @@ if (location.protocol === 'file:') {
     retry: () => ipcRenderer.invoke('connection:retry'),
     signIn: () => ipcRenderer.invoke('connection:sign-in'),
     cancel: () => ipcRenderer.invoke('connection:cancel'),
+    copyLink: () => ipcRenderer.invoke('connection:copy-link'),
     settings: () => ipcRenderer.invoke('connection:settings'),
     onState: (callback) => ipcRenderer.on('connection:state', (_event, state) => callback(state))
   });
