@@ -7,7 +7,6 @@ import {
   Instrument_Sans,
   Inter,
   JetBrains_Mono,
-  Merriweather,
   Mulish,
   Playfair_Display,
   Noto_Sans_Mono,
@@ -85,12 +84,6 @@ const fontJetBrainsMono = JetBrains_Mono({
   variable: '--font-jetbrains-mono'
 });
 
-const fontMerriweather = Merriweather({
-  subsets: ['latin'],
-  weight: ['300', '400', '700'],
-  variable: '--font-merriweather'
-});
-
 const fontPlayfairDisplay = Playfair_Display({
   subsets: ['latin'],
   variable: '--font-playfair-display'
@@ -110,6 +103,5 @@ export const fontVariables = cn(
   fontOutfit.variable,
   fontSpaceMono.variable,
   fontJetBrainsMono.variable,
-  fontMerriweather.variable,
   fontPlayfairDisplay.variable
 );

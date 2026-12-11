@@ -15,6 +15,7 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 - Agents: project tiles in the sidebar show two letters, as JetBrains IDEs draw them (`felco-app` → FA).
 - Agents: the built-in Paseo calls itself DevOne. Strings about the `paseo` command and the Paseo mobile app keep the Paseo name, and the Paseo mobile app still pairs through DevOne's relay.
 - Desktop: the agents runtime is about 190 MB smaller (546 MB → 359 MB). The build leaves out React Native, Metro, Babel and Hermes, which the daemon never loads.
+- Themes: Astro Vista's serif is Georgia. DevOne no longer downloads Merriweather, which only Astro Vista named and which failed the Desktop build when Google Fonts sent it back in a form the build could not read.
 
 ## [1.4.6] - 2026-12-11
 
