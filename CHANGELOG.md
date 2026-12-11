@@ -4,6 +4,8 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.8] - 2026-12-11
+
 ### Added
 
 - Desktop: while Desktop waits for browser sign-in, the sign-in card shows the link with **Copy link**, to open it in another browser on the same computer.
