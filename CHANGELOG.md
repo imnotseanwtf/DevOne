@@ -4,6 +4,8 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.7] - 2026-12-11
+
 ### Added
 
 - **JetBrains theme**: the JetBrains IDEs' New UI colours (Int UI Light and Dark) in JetBrains Mono, with blue as the one accent. The agents pick it up too.
