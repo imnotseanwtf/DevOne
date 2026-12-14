@@ -4,6 +4,12 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.11] - 2026-12-14
+
+### Added
+
+- Agents: continue a chat on another account or provider. In a chat, the model button also lists your other accounts and providers (Claude 2, Codex, …); picking one opens a new tab with the whole conversation attached, on that account and model. Models of the chat's own account still switch in place.
+
 ## [1.4.10] - 2026-12-14
 
 ### Added
