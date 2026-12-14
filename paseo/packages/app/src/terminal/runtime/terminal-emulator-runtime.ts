@@ -811,12 +811,27 @@ export class TerminalEmulatorRuntime {
     );
 
     const fontSet = document.fonts;
+    // xterm measures a cell once per font option, so a font file that loads after the terminal
+    // opened (DevOne's) leaves the fallback font's width in place, and the text spreads out.
+    // Setting the option to something else and back makes it measure again.
+    const remeasureFont = (): void => {
+      const current = terminal.options.fontFamily;
+      if (!current) return;
+      try {
+        terminal.options.fontFamily = `${current}, monospace`;
+        terminal.options.fontFamily = current;
+      } catch {
+        // ignore
+      }
+    };
     const fontReadyHandler = () => {
+      remeasureFont();
       fitAndEmitResize({ forceRefresh: true, shouldClaim: false });
     };
     fontSet?.addEventListener?.("loadingdone", fontReadyHandler);
     void fontSet?.ready
       .then(() => {
+        remeasureFont();
         fitAndEmitResize({ forceRefresh: true, shouldClaim: false });
         return;
       })

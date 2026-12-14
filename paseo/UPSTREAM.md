@@ -99,6 +99,7 @@ Add a line here for every change, as the license asks.
   providers. Picking one forks the whole conversation (`useForkAgent` with `switchTo` in
   `hooks/use-fork-agent.ts`) into a new tab on that provider and model, in its default mode.
   Models of the chat's own provider still change in place.
+- `packages/app`: the terminal measures its cell width again once fonts finish loading (`remeasureFont` in `terminal/runtime/terminal-emulator-runtime.ts`), so DevOne's font, which loads after the terminal opens, no longer leaves the text spread out.
 
 ## Taking a new Paseo release
 
