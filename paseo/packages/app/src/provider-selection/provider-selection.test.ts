@@ -13,6 +13,7 @@ import {
   resolveEffectiveComposerModeId,
   resolveSelectedModelLabel,
   resolveSubmissionReadiness,
+  type ProviderSelectorProvider,
 } from "./provider-selection";
 
 describe("combined model selector data", () => {
@@ -301,6 +302,17 @@ describe("combined model selector data", () => {
 
   it("keeps the selected trigger label model-only", () => {
     expect(buildSelectedTriggerLabel("GPT-5.4")).toBe("GPT-5.4");
+  });
+
+  it("names the account when the provider is an added account", () => {
+    const selection = {
+      kind: "models",
+      rows: [],
+    } as unknown as ProviderSelectorProvider["modelSelection"];
+    const account = { id: "claude-2", label: "Claude 2", modelSelection: selection };
+    const builtIn = { id: "claude", label: "Claude", modelSelection: selection };
+    expect(buildSelectedTriggerLabel("Opus 5.5", account)).toBe("Opus 5.5 · Claude 2");
+    expect(buildSelectedTriggerLabel("Opus 5.5", builtIn)).toBe("Opus 5.5");
   });
 
   it("names the provider first when a model row is shown outside its provider", () => {

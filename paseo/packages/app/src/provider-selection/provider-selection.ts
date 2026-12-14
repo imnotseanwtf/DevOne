@@ -229,8 +229,16 @@ export function resolveSelectedModelLabel(input: {
   );
 }
 
-export function buildSelectedTriggerLabel(modelLabel: string): string {
-  return modelLabel;
+/**
+ * The model alone, or with the account when the provider is an added account (claude-2, …, see
+ * provider-settings/internal/accounts.ts), whose glyph is the same as the built-in provider's.
+ */
+export function buildSelectedTriggerLabel(
+  modelLabel: string,
+  provider?: ProviderSelectorProvider | null,
+): string {
+  if (!provider || !/^(claude|codex)-\d+$/.test(provider.id)) return modelLabel;
+  return `${modelLabel} · ${provider.label}`;
 }
 
 /**

@@ -535,8 +535,10 @@ export function useModelBrowser({
     const isPlaceholder =
       selectedModelLabel === t("modelSelector.loading") ||
       selectedModelLabel === t("modelSelector.selectModel");
-    return isPlaceholder ? selectedModelLabel : buildSelectedTriggerLabel(selectedModelLabel);
-  }, [selectedModelLabel, t]);
+    if (isPlaceholder) return selectedModelLabel;
+    const provider = providers.find((candidate) => candidate.id === selectedProvider);
+    return buildSelectedTriggerLabel(selectedModelLabel, provider);
+  }, [providers, selectedModelLabel, selectedProvider, t]);
 
   const desktopFixedHeight = useMemo(
     () => resolveDesktopFixedHeight(view, providers),

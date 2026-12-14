@@ -66,7 +66,11 @@ export const fil: MessageShape<typeof en> = {
       open: 'Buksan ang chat',
       moveTo: 'Ilipat sa project',
       automatic: 'Ibalik sa sarili nitong project',
-      noProjects: 'Wala pang project'
+      noProjects: 'Wala pang project',
+      archive: 'I-archive ang chat',
+      archiveTitle: 'I-archive ang {title}?',
+      archiveRunning:
+        'Gumagana pa ang chat na ito, at hihinto ito kapag in-archive. Mananatili ito sa History, kung saan mo ito maibabalik.'
     },
     detachFolder: 'Tanggalin ang {folder} sa {project}',
     detachFolderShort: 'Tanggalin',

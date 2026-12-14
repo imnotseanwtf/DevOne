@@ -3380,6 +3380,21 @@ export const fr: TranslationResources = {
         dangerZone: "Zone de danger",
         removeHint: "Supprime ce fournisseur de config.json",
       },
+      accounts: {
+        title: "Comptes",
+        add: "Ajouter un autre compte",
+        addHint:
+          "Se connecte à un second compte comme fournisseur distinct. Choisissez-le en démarrant un chat, par exemple quand ce compte atteint sa limite.",
+        addButton: "Ajouter",
+        adding: "Ajout...",
+        added: "{{name}} ajouté",
+        signIn: "Se connecter",
+        signInHint:
+          "Exécutez ceci dans un terminal de cet hôte et connectez-vous avec l'autre compte :",
+        thenLogin: "Puis tapez /login.",
+        copy: "Copier",
+        copied: "Copié",
+      },
       providerDetails: "Détails du fournisseur {{name}}",
       enableProvider: "Activer {{name}}",
       unavailable: "Connectez-vous à cet hôte pour voir les fournisseurs",

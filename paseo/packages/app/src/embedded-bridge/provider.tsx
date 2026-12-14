@@ -14,6 +14,7 @@ import { useHostRuntimeConnectionStatuses, useHosts } from "@/runtime/host-runti
 import { useSessionStore } from "@/stores/session-store";
 import { useSidebarWorkspacesList } from "@/hooks/use-sidebar-workspaces-list";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+import { useArchiveAgent } from "@/hooks/use-archive-agent";
 import { useTranslation } from "react-i18next";
 import { useUsageHostId } from "@/usage/hosts";
 import { useHostReportsUsage, useUsageHostReports } from "@/usage/queries";
@@ -182,6 +183,7 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
 
   const connected = useConnected();
   const chats = useChats();
+  const { archiveAgent } = useArchiveAgent();
   const usage = useUsage(state.embedded);
   // DevOne opens Usage from its own sidebar; Paseo's sidebar, which owns it otherwise, is hidden.
   const [usageOpen, setUsageOpen] = useState(false);
@@ -293,6 +295,12 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
         receiveEmbeddedHostResponse(message);
         return;
       }
+      if (message.type === "archive") {
+        const chat = parseChatKey(message.key);
+        // As Paseo's own list does: a timeout is swallowed, the daemon still archives.
+        if (chat) void archiveAgent(chat).catch(() => {});
+        return;
+      }
       handleOpen(message.target);
     };
     window.addEventListener("message", onMessage);
@@ -300,7 +308,7 @@ export function EmbeddedBridgeProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("message", onMessage);
       setEmbeddedHostSender(null);
     };
-  }, [allowedParents, handleOpen, postToParent]);
+  }, [allowedParents, archiveAgent, handleOpen, postToParent]);
 
   // Republish on change.
   useEffect(() => {

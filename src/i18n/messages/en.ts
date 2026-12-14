@@ -60,7 +60,11 @@ export const en = {
       open: 'Open chat',
       moveTo: 'Move to project',
       automatic: 'Back to its own project',
-      noProjects: 'No projects yet'
+      noProjects: 'No projects yet',
+      archive: 'Archive chat',
+      archiveTitle: 'Archive {title}?',
+      archiveRunning:
+        'This chat is still working, and archiving stops it. It stays in History, where you can restore it.'
     },
     detachFolder: 'Detach {folder} from {project}',
     detachFolderShort: 'Detach',

@@ -3,6 +3,16 @@
 import { useState } from 'react';
 import { Icons } from '@/components/icons';
 import type { FabProject } from '@/components/layout/project-switcher-fab';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
   ContextMenu,
@@ -65,21 +75,72 @@ export function ChatList({
   const t = useT();
   const [showAll, setShowAll] = useState(false);
   const { bridge, status, onAgents } = useAgentFrame();
-  const { listed, listTimedOut, connected, chats, activeKey } = bridge;
+  const { listed, listTimedOut, connected, chats, activeKey, archive } = bridge;
   const attached = useAttachedFolders();
   const folders = project ? (attached.all[project.id] ?? []) : [];
   const { moved, move } = useMovedChats();
   const movedHere = project ? { chats: moved, projectId: project.id } : null;
+  const ownKeys = new Set(
+    project
+      ? chatsInProject(chats, project.repositoryUrls, folders, movedHere).map((chat) => chat.key)
+      : []
+  );
+  // A running chat asks first, as in Paseo: archiving stops it.
+  const [archiving, setArchiving] = useState<PaseoChat | null>(null);
+  const folderAction = (chat: PaseoChat): FolderMenuAction | null => {
+    const folder = chat.folder;
+    if (!project || !folder) return null;
+    if (folders.includes(folder)) {
+      return {
+        label: t('agents.detachFolder', { folder: chat.project, project: project.name }),
+        run: () => attached.detach(folder)
+      };
+    }
+    // Matched by its Git remote: there is nothing to attach.
+    if (ownKeys.has(chat.key)) return null;
+    return {
+      label: t('agents.attachFolder', { project: project.name }),
+      run: () => attached.attach(project.id, folder)
+    };
+  };
   const withMenu = (chat: PaseoChat, row: React.ReactElement) => (
     <ChatMenu
       chat={chat}
       projects={projects}
       movedTo={Object.hasOwn(moved, chat.key) ? moved[chat.key] : undefined}
+      folderAction={folderAction(chat)}
       onOpen={() => onOpen(chat.key)}
       onMove={(projectId) => move(chat.key, projectId)}
+      onArchive={() => (chat.status === 'working' ? setArchiving(chat) : archive(chat.key))}
     >
       {row}
     </ChatMenu>
+  );
+  const archiveDialog = (
+    <AlertDialog open={!!archiving} onOpenChange={(open) => !open && setArchiving(null)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('agents.chatMenu.archiveTitle', {
+              title: archiving?.title || t('agents.newChat')
+            })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{t('agents.chatMenu.archiveRunning')}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogAction
+            variant='destructive'
+            onClick={() => {
+              if (archiving) archive(archiving.key);
+              setArchiving(null);
+            }}
+          >
+            {t('agents.chatMenu.archive')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
   const sidebar = useSidebar();
   // Collapsed to icons: each chat is its project's initial, its title on hover.
@@ -92,20 +153,23 @@ export function ChatList({
         ? chatsInProject(chats, project.repositoryUrls, folders, movedHere)
         : chats;
     return (
-      <SidebarMenu className='gap-0.5'>
-        {list.map((chat) => (
-          <SidebarMenuItem key={chat.key}>
-            {withMenu(
-              chat,
-              <CompactChatRow
-                chat={chat}
-                active={onAgents && chat.key === activeKey}
-                onClick={() => onOpen(chat.key)}
-              />
-            )}
-          </SidebarMenuItem>
-        ))}
-      </SidebarMenu>
+      <>
+        {archiveDialog}
+        <SidebarMenu className='gap-0.5'>
+          {list.map((chat) => (
+            <SidebarMenuItem key={chat.key}>
+              {withMenu(
+                chat,
+                <CompactChatRow
+                  chat={chat}
+                  active={onAgents && chat.key === activeKey}
+                  onClick={() => onOpen(chat.key)}
+                />
+              )}
+            </SidebarMenuItem>
+          ))}
+        </SidebarMenu>
+      </>
     );
   }
 
@@ -123,7 +187,7 @@ export function ChatList({
     );
   }
 
-  const own = project ? chatsInProject(chats, project.repositoryUrls, folders, movedHere) : chats;
+  const own = project ? chats.filter((chat) => ownKeys.has(chat.key)) : chats;
   const others = chats.length - own.length;
   const renderRows = (list: readonly PaseoChat[]) => (
     <SidebarMenu className='gap-0.5'>
@@ -144,6 +208,7 @@ export function ChatList({
 
   return (
     <>
+      {archiveDialog}
       {!connected && <Note>{t('agents.chatsNotConnected')}</Note>}
       {connected && chats.length === 0 && <Note>{t('agents.chatsEmpty')}</Note>}
       {project && chats.length > 0 && own.length === 0 && !showAll && (
@@ -255,21 +320,34 @@ function FolderAction({
   );
 }
 
-/** Right-click a chat to open it or move it to another DevOne project. */
+interface FolderMenuAction {
+  label: string;
+  run: () => void;
+}
+
+/**
+ * Right-click a chat to open it, move it to another DevOne project, attach or detach its folder,
+ * or archive it.
+ */
 function ChatMenu({
   chat,
   projects,
   movedTo,
+  folderAction,
   onOpen,
   onMove,
+  onArchive,
   children
 }: {
   chat: PaseoChat;
   projects: readonly FabProject[];
   /** The project it was moved to by hand, if any. */
   movedTo: string | undefined;
+  /** Attach its Paseo folder to the selected project, or detach it; null when neither applies. */
+  folderAction: FolderMenuAction | null;
   onOpen: () => void;
   onMove: (projectId: string | null) => void;
+  onArchive: () => void;
   children: React.ReactElement;
 }) {
   const t = useT();
@@ -311,6 +389,19 @@ function ChatMenu({
             </span>
           </ContextMenuItem>
         )}
+        {folderAction && (
+          <ContextMenuItem onClick={folderAction.run}>
+            <Icons.link aria-hidden='true' />
+            <span className='min-w-0 flex-1 truncate' title={chat.folder}>
+              {folderAction.label}
+            </span>
+          </ContextMenuItem>
+        )}
+        <ContextMenuSeparator />
+        <ContextMenuItem variant='destructive' onClick={onArchive}>
+          <Icons.archive aria-hidden='true' />
+          {t('agents.chatMenu.archive')}
+        </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   );

@@ -73,6 +73,19 @@ Add a line here for every change, as the license asks.
   command and the Paseo mobile app. `app.config.js` sets `web.name`, and `public/manifest.json`
   and `public/index.html` use DevOne. Package names, the protocol, storage keys and the `paseo`
   command are unchanged, so the Paseo mobile app still pairs through DevOne's relay.
+- `packages/app`: the parent can send `{ source: "devone", type: "archive", key }` for a chat key
+  (`embedded-bridge/protocol.ts`). `embedded-bridge/provider.tsx` archives that agent with
+  `useArchiveAgent`, as Paseo's own agent list does.
+- Provider accounts: the Claude and Codex provider pages have an Accounts section
+  (`provider-settings/internal/provider-accounts.tsx`, `accounts.ts`). Add another account
+  writes a provider that extends the built-in one, `claude-2` and so on, with its own login folder
+  in `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, and its page shows the command that signs it in. The
+  strings are under `settings.providers.accounts` in every locale. The daemon expands a leading
+  `~` in provider `env` values (`expandHomeInEnv` in `server/agent/provider-registry.ts`), since
+  the app does not know the host's home folder. The composer's model button names the account
+  ("Opus 5.5 · Claude 2"), since an account has the same glyph as the built-in provider
+  (`buildSelectedTriggerLabel` in `provider-selection/provider-selection.ts`).
+
 
 ## Taking a new Paseo release
 

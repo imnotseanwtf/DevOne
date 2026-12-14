@@ -95,6 +95,13 @@ export interface DevOneOpenMessage {
   target: PaseoOpenTarget;
 }
 
+/** Archive a chat, as Paseo's own list does: it leaves the list and stays in History. */
+export interface DevOneArchiveMessage {
+  source: typeof DEVONE_SOURCE;
+  type: 'archive';
+  key: string;
+}
+
 /** DevOne's theme, in the colour names of a Paseo theme plugin, as hex. */
 export interface PaseoAppearanceColors {
   background: string;
@@ -296,6 +303,14 @@ export function helloMessage(): DevOneHelloMessage {
 export function openMessage(target: unknown): DevOneOpenMessage | null {
   if (!isPaseoOpenTarget(target)) return null;
   return { source: DEVONE_SOURCE, type: 'open', target };
+}
+
+/** `{ source: 'devone', type: 'archive', key }` for a chat key (`serverId:agentId`). */
+export function archiveMessage(key: unknown): DevOneArchiveMessage | null {
+  if (!isPaseoOpenTarget(key)) return null;
+  const at = key.indexOf(':');
+  if (at <= 0 || at >= key.length - 1) return null;
+  return { source: DEVONE_SOURCE, type: 'archive', key };
 }
 
 /** A chat key, or one of {@link PASEO_OPEN_SPECIAL_TARGETS}. */

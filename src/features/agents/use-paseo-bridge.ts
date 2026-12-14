@@ -5,6 +5,7 @@ import { readAppearance } from '@/features/agents/appearance';
 import {
   appearanceMessage,
   helloMessage,
+  archiveMessage,
   openMessage,
   parseFrameMessage,
   parseFrameRequest,
@@ -27,6 +28,8 @@ export interface PaseoBridge {
   /** Chat key currently open in Paseo. */
   activeKey: string | null;
   open: (target: PaseoOpenTarget) => void;
+  /** Archive the chat with this key in Paseo. */
+  archive: (key: string) => void;
 }
 
 const HELLO_EVERY_MS = 1000;
@@ -125,5 +128,13 @@ export function usePaseoBridge(
     [frame, origin]
   );
 
-  return { ...state, open };
+  const archive = useCallback(
+    (key: string) => {
+      const message = archiveMessage(key);
+      if (message && origin) frame?.contentWindow?.postMessage(message, origin);
+    },
+    [frame, origin]
+  );
+
+  return { ...state, open, archive };
 }

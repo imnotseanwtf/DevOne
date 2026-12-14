@@ -24,6 +24,7 @@ import {
   type DetailPresence,
 } from "./detail-sections";
 import { DiagnosticSheet } from "./diagnostic-sheet";
+import { ProviderAccounts } from "./provider-accounts";
 import { useProviderConfigActions, type ProviderEntry } from "./provider-config";
 import { ProviderModels } from "./provider-models";
 import { ProviderNotice } from "./provider-notice";
@@ -134,6 +135,7 @@ export function ProviderDetail({
           refresh={listsModels ? providerRefresh : null}
         />
       ) : null}
+      <ProviderAccounts serverId={serverId} entry={entry} />
       <Troubleshooting
         serverId={serverId}
         entry={entry}

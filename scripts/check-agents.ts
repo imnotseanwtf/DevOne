@@ -162,6 +162,7 @@ import {
   PASEO_OPEN_SPECIAL_TARGETS,
   helloMessage,
   openMessage,
+  archiveMessage,
   isAllowedOrigin,
   isKnownOpenTarget,
   normalizeOrigin,
@@ -185,6 +186,10 @@ assert.deepEqual(helloMessage(), { source: DEVONE_SOURCE, type: 'hello' });
 assert.equal(DEVONE_SOURCE, 'devone');
 assert.equal(PASEO_SOURCE, 'paseo');
 assert.deepEqual(openMessage('chat-1'), { source: 'devone', type: 'open', target: 'chat-1' });
+assert.deepEqual(archiveMessage('srv_1:agent-1'), { source: 'devone', type: 'archive', key: 'srv_1:agent-1' });
+for (const key of ['', 'no-colon', ':agent-1', 'srv_1:', 'new', 42, null]) {
+  assert.equal(archiveMessage(key), null, JSON.stringify(key));
+}
 for (const target of PASEO_OPEN_SPECIAL_TARGETS) {
   assert.deepEqual(openMessage(target), { source: 'devone', type: 'open', target });
 }

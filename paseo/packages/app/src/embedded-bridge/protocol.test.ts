@@ -81,6 +81,30 @@ describe("parseAllowedParents", () => {
 describe("parseParentMessage", () => {
   const allowed = ["https://devone.example.com"];
 
+  it("accepts archive for a chat key only", () => {
+    const parse = (key: unknown) =>
+      parseParentMessage(
+        { source: PARENT_SOURCE, type: "archive", key },
+        "https://devone.example.com",
+        allowed,
+      );
+    expect(parse("srv_1:agent-1")).toEqual({
+      source: PARENT_SOURCE,
+      type: "archive",
+      key: "srv_1:agent-1",
+    });
+    for (const key of ["", "new", ":agent-1", "srv_1:", 42, null, "a:".padEnd(2049, "b")]) {
+      expect(parse(key)).toBeNull();
+    }
+    expect(
+      parseParentMessage(
+        { source: PARENT_SOURCE, type: "archive", key: "srv_1:agent-1" },
+        "https://evil.example.com",
+        allowed,
+      ),
+    ).toBeNull();
+  });
+
   it("accepts hello and open from an allowed origin", () => {
     expect(
       parseParentMessage(

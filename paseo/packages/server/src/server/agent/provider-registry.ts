@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import type { Logger } from "pino";
 import type { ProviderOptions, ToolPolicy } from "@getpaseo/protocol/agent-types";
 
@@ -289,9 +290,22 @@ function toRuntimeSettings(override?: ProviderOverride): ProviderRuntimeSettings
           argv: override.command,
         }
       : undefined,
-    env: override.env,
+    env: override.env ? expandHomeInEnv(override.env) : undefined,
     disallowedTools: override.disallowedTools,
   };
+}
+
+/**
+ * A provider's env may start a value with `~/`, as an account's config folder does, because the
+ * app that writes config.json does not know the host's home folder.
+ */
+export function expandHomeInEnv(env: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).map(([key, value]) => [
+      key,
+      value === "~" || value.startsWith("~/") ? `${homedir()}${value.slice(1)}` : value,
+    ]),
+  );
 }
 
 function mergeRuntimeSettings(

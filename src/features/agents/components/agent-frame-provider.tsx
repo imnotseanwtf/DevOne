@@ -93,7 +93,7 @@ const Context = createContext<AgentFrameValue>({
   frameSrc: null,
   status: 'none',
   onAgents: false,
-  bridge: { ...NO_CHATS, open: noop },
+  bridge: { ...NO_CHATS, open: noop, archive: noop },
   goOpen: noop,
   remoteAccess: noop,
   addWebDevice: noop,

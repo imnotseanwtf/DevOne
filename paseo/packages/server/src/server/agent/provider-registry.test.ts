@@ -510,6 +510,7 @@ import {
   AGENT_PROVIDER_DEFINITIONS,
   buildProviderRegistry,
   createAllClients,
+  expandHomeInEnv,
 } from "./provider-registry.js";
 import { FakeOmp } from "./providers/omp/test-utils/fake-omp.js";
 
@@ -1848,5 +1849,24 @@ describe("fetchCatalog", () => {
     expect(injectedClient.fetchCatalog).toHaveBeenCalledTimes(1);
     expect(catalog.models.map((model) => model.id)).toEqual(["catalog-model"]);
     expect(catalog.modes.map((mode) => mode.id)).toEqual(["ask"]);
+  });
+});
+
+describe("expandHomeInEnv", () => {
+  test("expands a leading ~ to the home folder and leaves other values alone", async () => {
+    const { homedir } = await import("node:os");
+    expect(
+      expandHomeInEnv({
+        CLAUDE_CONFIG_DIR: "~/.claude-accounts/claude-2",
+        HOME_ONLY: "~",
+        ABSOLUTE: "/tmp/x",
+        TILDE_USER: "~other/x",
+      }),
+    ).toEqual({
+      CLAUDE_CONFIG_DIR: `${homedir()}/.claude-accounts/claude-2`,
+      HOME_ONLY: homedir(),
+      ABSOLUTE: "/tmp/x",
+      TILDE_USER: "~other/x",
+    });
   });
 });

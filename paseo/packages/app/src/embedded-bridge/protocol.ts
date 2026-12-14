@@ -83,6 +83,13 @@ export interface ParentOpenMessage {
   target: string;
 }
 
+/** Archive a chat (`${serverId}:${agentId}`), as Paseo's own list does. */
+export interface ParentArchiveMessage {
+  source: typeof PARENT_SOURCE;
+  type: "archive";
+  key: string;
+}
+
 /** The parent's theme colours, as hex, in the shape a theme plugin gives them. */
 export interface BridgeAppearanceColors {
   background: string;
@@ -145,6 +152,7 @@ export interface ParentResponseMessage {
 export type ParentMessage =
   | ParentHelloMessage
   | ParentOpenMessage
+  | ParentArchiveMessage
   | ParentAppearanceMessage
   | ParentCapabilitiesMessage
   | ParentResponseMessage;
@@ -250,12 +258,21 @@ export function parseParentMessage(
     return capabilities ? { source: PARENT_SOURCE, type: "capabilities", capabilities } : null;
   }
   if (message.type === "response") return parseResponse(message);
+  if (message.type === "archive") return parseArchive(message.key);
   if (message.type === "open") {
     if (typeof message.target !== "string" || message.target.trim().length === 0) return null;
     if (message.target.length > 2048) return null;
     return { source: PARENT_SOURCE, type: "open", target: message.target };
   }
   return null;
+}
+
+/** An archive names one chat by its `serverId:agentId` key. */
+function parseArchive(key: unknown): ParentArchiveMessage | null {
+  if (typeof key !== "string" || key.length > 2048) return null;
+  const at = key.indexOf(":");
+  if (at <= 0 || at >= key.length - 1) return null;
+  return { source: PARENT_SOURCE, type: "archive", key };
 }
 
 /**
