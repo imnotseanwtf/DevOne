@@ -12,6 +12,11 @@
 @import './themes/astro-vista.css';
 @import './themes/whatsapp.css';
 
+/* One easing curve for every transition: quick to start, soft to settle. */
+@theme {
+  --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 body {
   @apply overscroll-none;
 }
@@ -20,9 +25,8 @@ body {
   --header-height: calc(var(--spacing, 0.25rem) * 12 + 1px);
 }
 
-/* The font chosen in Preferences replaces the theme's. */
+/* The code font chosen in Preferences replaces the theme's. The interface keeps the theme's. */
 html[data-font='jetbrains'] body {
-  --font-sans: var(--font-jetbrains-mono), monospace;
   --font-mono: var(--font-jetbrains-mono), monospace;
 }
 

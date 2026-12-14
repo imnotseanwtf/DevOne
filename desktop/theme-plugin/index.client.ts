@@ -9,19 +9,19 @@ export default function contribute(client: PluginClientContext) {
     name: 'DevOne Dark',
     appearance: 'dark',
     colors: {
-      background: '#000000',
+      background: '#141415',
       foreground: '#ededee',
-      raised: '#121214',
-      control: '#121214',
-      border: '#262628',
+      raised: '#1e1e20',
+      control: '#1e1e20',
+      border: '#2a2a2c',
       accent: '#3f6fe6',
       mutedForeground: '#96969e',
       ring: '#3f6fe6',
-      sidebar: '#0b0b0c',
-      sidebarHover: '#1a1a1c',
-      sidebarSelected: '#262628',
-      surface3: '#1a1a1c',
-      surface4: '#262628',
+      sidebar: '#1a1a1b',
+      sidebarHover: '#242426',
+      sidebarSelected: '#2e2e30',
+      surface3: '#242426',
+      surface4: '#2e2e30',
       foregroundExtraMuted: '#6a6a72'
     }
   });

@@ -607,9 +607,9 @@ export const fil: MessageShape<typeof en> = {
       languageHint: 'Ginagamit sa mga menu at page sa buong DevOne.',
       theme: 'Tema',
       themeHint: 'Light o dark mode, at ang kulay ng tema. Naka-save sa browser na ito.',
-      font: 'Font',
+      font: 'Font ng code',
       fontHint:
-        'Para sa mga pahina ng DevOne. Ang font ng chat ay nasa Agent settings → Appearance.',
+        'Para sa code sa mga pahina ng DevOne. Ang font ng chat ay nasa Agent settings → Appearance.',
       fontDefault: 'Font ng tema',
       terminalFontSize: 'Laki ng font sa terminal',
       startPage: 'Panimulang page',

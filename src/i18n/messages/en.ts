@@ -590,8 +590,9 @@ export const en = {
       languageHint: 'Used for menus and pages across DevOne.',
       theme: 'Theme',
       themeHint: 'Light or dark mode, and the colour theme. Saved in this browser.',
-      font: 'Font',
-      fontHint: 'For DevOne’s pages. The chat’s own font is under Agent settings → Appearance.',
+      font: 'Code font',
+      fontHint:
+        'For code on DevOne’s pages. The chat’s own font is under Agent settings → Appearance.',
       fontDefault: 'Theme’s font',
       terminalFontSize: 'Terminal font size',
       startPage: 'Start page',
