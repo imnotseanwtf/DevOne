@@ -85,7 +85,15 @@ Add a line here for every change, as the license asks.
   the app does not know the host's home folder. The composer's model button names the account
   ("Opus 5.5 · Claude 2"), since an account has the same glyph as the built-in provider
   (`buildSelectedTriggerLabel` in `provider-selection/provider-selection.ts`).
-
+  Usage lists every account: the daemon discovers usage for each enabled provider that extends
+  Claude or Codex with its own env (`usageAccountScopes` in `provider-snapshot-manager.ts`,
+  `accountScopes` in `plugins/usage-sources/index.ts`), as well as the default login.
+- Settings pages in DevOne: DevOne's Settings → Agents lists each Paseo settings page and opens it
+  in an embedded frame with `?devone=settings`. `useIsDevOneSettingsPage` (in
+  `embedded-bridge/provider.tsx`, read once at load because route redirects drop the query) hides
+  the settings sidebar in `screens/settings-screen.tsx`. `app/settings/[section].tsx` sends a host
+  section without a host (`/settings/providers`) to this computer's daemon, else the first host;
+  it used to do that only for `/settings/daemon`.
 
 ## Taking a new Paseo release
 

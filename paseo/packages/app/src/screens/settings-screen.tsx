@@ -65,6 +65,7 @@ import { TitlebarDragRegion } from "@/components/desktop/titlebar-drag-region";
 import { WindowChromeRegion, WindowChromeSafeArea } from "@/utils/desktop-window";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { BackHeader } from "@/components/headers/back-header";
+import { useIsDevOneSettingsPage } from "@/embedded-bridge";
 import { PageLayout } from "@/components/page-layout";
 import { KeyboardShortcutsSection } from "@/screens/settings/keyboard-shortcuts-section";
 import { EditorSection } from "@/screens/settings/editor-section";
@@ -1239,6 +1240,8 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   const appVersion = resolveAppVersion();
   const appVersionText = formatVersionWithPrefix(appVersion);
   const isCompactLayout = useIsCompactFormFactor();
+  // DevOne lists the settings pages itself and opens one per frame.
+  const devOneSettingsPage = useIsDevOneSettingsPage();
   const onContentLayout = useSettingsContentPresented();
   const insets = useSafeAreaInsets();
   const insetBottomStyle = useMemo(() => ({ paddingBottom: insets.bottom }), [insets.bottom]);
@@ -1599,7 +1602,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   return (
     <View style={styles.container} onLayout={onContentLayout}>
       <View style={desktopStyles.row}>
-        {isCompactLayout ? null : (
+        {isCompactLayout || devOneSettingsPage ? null : (
           <WindowChromeRegion corners="top-left">
             <SettingsSidebar
               view={view}

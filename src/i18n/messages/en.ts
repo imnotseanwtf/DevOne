@@ -140,7 +140,11 @@ export const en = {
   devops: {
     title: 'DevOps',
     description: 'Track deployments, services, logs, and environment health.',
-    tabs: { pipelines: 'Pipelines', terminal: 'Terminal', containers: 'Containers' },
+    tabs: {
+      pipelines: 'Pipelines',
+      terminal: 'Terminal',
+      containers: 'Containers'
+    },
     databases: 'Databases',
     noDatabases: 'No databases connected.',
     readOnly: 'Read-only',
@@ -497,10 +501,27 @@ export const en = {
       devices: 'Signed-in devices',
       manage: 'Manage',
       open: 'Open',
-      fromWeb: 'Control this computer from the web',
+      fromWeb: 'Control this computer from the web'
+    },
+    /** Paseo's settings pages, as listed under Agents in Settings. */
+    agentPages: {
+      general: 'General',
+      appearance: 'Appearance',
+      chat: 'Chat',
+      shortcuts: 'Shortcuts',
+      notifications: 'Notifications',
       providers: 'Providers',
-      appearance: 'Chat appearance',
-      all: 'All agent settings'
+      'agent-profiles': 'Agent profiles',
+      tools: 'Tools & prompts',
+      projects: 'Projects',
+      workspaces: 'Workspaces',
+      terminals: 'Terminals',
+      voice: 'Voice',
+      usage: 'Usage',
+      plugins: 'Plugins',
+      devices: 'Devices',
+      daemon: 'Daemon',
+      about: 'About'
     },
     tabs: {
       profile: 'Profile',
@@ -606,7 +627,12 @@ export const en = {
   admin: {
     title: 'Admin',
     description: 'People, sign-in rules and the audit log for this DevOne installation.',
-    tabs: { users: 'Users', ai: 'AI router', policy: 'Sign-in policy', audit: 'Audit log' },
+    tabs: {
+      users: 'Users',
+      ai: 'AI router',
+      policy: 'Sign-in policy',
+      audit: 'Audit log'
+    },
     users: {
       count: '{count} people',
       user: 'User',

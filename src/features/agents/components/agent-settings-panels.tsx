@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   SettingsBack,
@@ -9,41 +10,43 @@ import {
 } from '@/features/account/components/settings-rows';
 import { useAgentFrame } from '@/features/agents/components/agent-frame-provider';
 import { AddDevice } from '@/features/agents/components/agents-devices';
+import { usePaseoBridge } from '@/features/agents/use-paseo-bridge';
 import { useT } from '@/i18n/client';
 
-const PAGES = ['providers', 'appearance', 'all'] as const;
+/**
+ * Paseo's settings pages, each shown in DevOne's settings. Paseo sends a page without a computer
+ * (`/settings/providers`) to this computer's. Its own Sidebar page is left out: DevOne draws the
+ * sidebar, and Hosts is Remote access here.
+ */
+export const AGENT_PAGES = [
+  'general',
+  'appearance',
+  'chat',
+  'shortcuts',
+  'notifications',
+  'providers',
+  'agent-profiles',
+  'tools',
+  'projects',
+  'workspaces',
+  'terminals',
+  'voice',
+  'usage',
+  'plugins',
+  'devices',
+  'daemon',
+  'about'
+] as const;
+export type AgentPage = (typeof AGENT_PAGES)[number];
 
-/** Agents in Settings: a short list, each opening a screen of Paseo's own settings. */
+/**
+ * Agents in Settings: Paseo's settings page straight away (General when none is chosen), with
+ * remote access above General. Settings' own list names every page.
+ */
 export function AgentSettingsPanel({ page }: { page?: string }) {
   const t = useT();
-  const { setup, frameSrc, status, bridge, remoteAccess } = useAgentFrame();
-  const open = PAGES.find((id) => id === page);
-
-  if (open && frameSrc) {
-    // Providers belong to a computer; a chat's key starts with the computer's id.
-    const computer = bridge.chats[0]?.key.split(':')[0];
-    const path = {
-      providers: computer
-        ? `/settings/hosts/${encodeURIComponent(computer)}/providers`
-        : '/settings/hosts',
-      appearance: '/settings/appearance',
-      all: '/settings'
-    }[open];
-    return (
-      <div className='flex min-h-0 flex-1 flex-col gap-2'>
-        <SettingsBack query='section=agents'>{t('account.simple.agents')}</SettingsBack>
-        {/* Paseo needs its full application capabilities. */}
-        {/* oxlint-disable-next-line react/iframe-missing-sandbox */}
-        <iframe
-          key={open}
-          className='block min-h-96 w-full flex-1 rounded-lg border'
-          title={t('agents.settings')}
-          src={new URL(path, frameSrc).href}
-          allow='clipboard-read; clipboard-write; microphone; local-network-access; loopback-network'
-        />
-      </div>
-    );
-  }
+  const { setup, frameSrc, status, remoteAccess } = useAgentFrame();
+  const open = AGENT_PAGES.find((id) => id === page) ?? 'general';
 
   const why =
     status === 'none'
@@ -54,33 +57,51 @@ export function AgentSettingsPanel({ page }: { page?: string }) {
           ? t('agents.checking')
           : t('agents.chatsNotConnected');
   return (
-    <div>
-      {setup.mode === 'desktop' && (
+    <div className='flex min-h-0 flex-1 flex-col'>
+      {open === 'general' && setup.mode === 'desktop' && (
         <SettingsRow label={t('account.simple.fromWeb')}>
           <Button variant='outline' size='sm' onClick={remoteAccess}>
             {t('agents.remoteAccess')}
           </Button>
         </SettingsRow>
       )}
-      {setup.mode === 'web' && (
+      {open === 'general' && setup.mode === 'web' && (
         <SettingsRow label={t('agents.device.title')}>
           <SettingsRowLink query='section=remote'>{t('account.simple.open')}</SettingsRowLink>
         </SettingsRow>
       )}
       {frameSrc ? (
-        PAGES.map((id) => (
-          <SettingsRow key={id} label={t(`account.simple.${id}`)}>
-            <SettingsRowLink query={`section=agents&page=${id}`}>
-              {t('account.simple.open')}
-            </SettingsRowLink>
-          </SettingsRow>
-        ))
+        <AgentSettingsPage page={open} frameSrc={frameSrc} />
       ) : (
         <p className='text-muted-foreground border-t py-3 text-sm' role='status'>
           {why}
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * One Paseo settings page, drawn in place. It is embedded like the agents frame, so it takes
+ * DevOne's colours and fonts, and `devone=settings` hides Paseo's own list of settings pages.
+ */
+function AgentSettingsPage({ page, frameSrc }: { page: AgentPage; frameSrc: string }) {
+  const t = useT();
+  const [frame, setFrame] = useState<HTMLIFrameElement | null>(null);
+  usePaseoBridge(frame, frameSrc);
+  const src = new URL(`/settings/${page}`, frameSrc);
+  src.searchParams.set('devone', 'settings');
+  return (
+    // Paseo needs its full application capabilities.
+    // oxlint-disable-next-line react/iframe-missing-sandbox
+    <iframe
+      ref={setFrame}
+      key={page}
+      className='-mx-4 block min-h-96 w-[calc(100%+2rem)] flex-1 md:-mx-6 md:w-[calc(100%+3rem)]'
+      title={t(`account.agentPages.${page}`)}
+      src={src.href}
+      allow='clipboard-read; clipboard-write; microphone; local-network-access; loopback-network'
+    />
   );
 }
 

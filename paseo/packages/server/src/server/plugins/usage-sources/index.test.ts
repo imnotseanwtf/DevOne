@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { UsageSourceRegistry } from "./index.js";
+import type { UsageScope } from "@getpaseo/plugin/server/usage";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1056,4 +1057,26 @@ test("streams unrelated usage reports without waiting on a slow provider check a
   expect(
     reports.find((entry) => entry.id === "fast-source:default")?.defaultEnabled,
   ).toBeUndefined();
+});
+
+test("host usage lists added accounts from their own login folders", async () => {
+  const registry = new UsageSourceRegistry(Date.now, 300_000, undefined, {
+    hasAgent: () => false,
+    usageSession: () => null,
+    accountScopes: () => [
+      { kind: "session", provider: "claude", env: { CLAUDE_CONFIG_DIR: "/accounts/claude-2" } },
+    ],
+  });
+  registry.register({
+    id: "claude",
+    label: "Claude",
+    discover: async (scope: UsageScope) => [
+      scope.kind === "global"
+        ? { key: "main", input: { home: "~/.claude" } }
+        : { key: "second", input: { home: scope.env.CLAUDE_CONFIG_DIR } },
+    ],
+    fetch: async () => ({ status: "available", windows: [] }),
+  });
+  const reports = await registry.listReports();
+  expect(reports.map((entry) => entry.id).toSorted()).toEqual(["claude:main", "claude:second"]);
 });

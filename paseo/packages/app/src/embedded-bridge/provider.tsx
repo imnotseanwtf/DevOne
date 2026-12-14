@@ -71,6 +71,20 @@ export function useIsEmbedded(): boolean {
   return useEmbeddedBridge().embedded;
 }
 
+/**
+ * DevOne opens each settings page in its own frame with `?devone=settings` and lists the pages
+ * itself. Read when this module loads, before a route redirect drops the query.
+ */
+const OPENED_AS_SETTINGS_PAGE =
+  isWeb &&
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("devone") === "settings";
+
+/** Embedded as one of DevOne's settings pages, so Paseo's own settings sidebar is hidden. */
+export function useIsDevOneSettingsPage(): boolean {
+  return useIsEmbedded() && OPENED_AS_SETTINGS_PAGE;
+}
+
 /** Read allowed parent origins from localStorage. Web only. */
 function readStoredParents(): string[] {
   if (!isWeb || typeof window === "undefined") return [];

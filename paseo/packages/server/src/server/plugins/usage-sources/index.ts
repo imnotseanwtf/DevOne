@@ -39,6 +39,8 @@ export interface AgentUsageLookup {
   resolveLaunch?(
     provider: string,
   ): Promise<import("@getpaseo/plugin/server/provider").ProviderLaunch | undefined>;
+  /** Session scopes for added accounts (claude-2, …), discovered alongside the default logins. */
+  accountScopes?(): UsageScope[];
   /** Whether the provider (or a custom provider derived from it) is installed and enabled. */
   isProviderActive?(provider: string, options?: { forceRefresh?: boolean }): Promise<boolean>;
 }
@@ -101,11 +103,13 @@ export class UsageSourceRegistry {
     } else if (options.reportIds !== undefined) {
       ids = options.reportIds;
     } else {
-      const [defaults] = await Promise.all([
+      const accountScopes = this.agents.accountScopes?.() ?? [];
+      const [defaults, ...accounts] = await Promise.all([
         this.discover({ kind: "global" }, this.defaults),
+        ...accountScopes.map((scope) => this.discover(scope, this.defaults)),
         ...[...this.byAgent.keys()].map((agentId) => this.discoverAgent(agentId)),
       ]);
-      this.defaults = defaults;
+      this.defaults = mergeReports([defaults, ...accounts.slice(0, accountScopes.length)]);
       this.mergeKnown();
       ids = [...this.known.keys()];
     }
@@ -471,4 +475,23 @@ function anyTrue(checks: readonly Promise<boolean>[]): Promise<boolean> {
       })();
     }
   });
+}
+
+/** Reports from several scopes as one map; a login found twice is kept once. */
+function mergeReports(maps: ReadonlyMap<string, KnownReport>[]): Map<string, KnownReport> {
+  const merged = new Map<string, KnownReport>();
+  for (const reports of maps) {
+    for (const [id, report] of reports) {
+      const known = merged.get(id);
+      if (!known) {
+        merged.set(id, { ...report, logins: [...report.logins] });
+        continue;
+      }
+      for (const login of report.logins) {
+        if (!known.logins.some((existing) => loginKey(existing) === loginKey(login)))
+          known.logins.push(login);
+      }
+    }
+  }
+  return merged;
 }

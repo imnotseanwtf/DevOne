@@ -11,12 +11,17 @@ import {
   buildSettingsRoute,
   buildSettingsSectionRoute,
   isSettingsSectionSlug,
+  normalizeHostSectionSlug,
   normalizeSettingsSectionSlug,
+  type HostSectionSlug,
   type SettingsSectionSlug,
 } from "@/utils/host-routes";
 
-// COMPAT(settingsDaemonRedirect): added 2026-07-08, remove after 2027-01-08.
-function SettingsDaemonRedirect() {
+/**
+ * A host section without a host (`/settings/providers`), as DevOne links to them: this
+ * computer's daemon, else the first host. Also the old `/settings/daemon` address.
+ */
+function SettingsLocalHostRedirect({ section }: { section: HostSectionSlug }) {
   const hosts = useHosts();
   const localDaemon = useLocalDaemonServerIdState();
   const bootstrapState = useHostRuntimeBootstrapState();
@@ -30,8 +35,10 @@ function SettingsDaemonRedirect() {
     localDaemon.serverId !== null &&
     hosts.some((host) => host.serverId === localDaemon.serverId)
   ) {
-    return <Redirect href={buildSettingsHostSectionRoute(localDaemon.serverId, "daemon")} />;
+    return <Redirect href={buildSettingsHostSectionRoute(localDaemon.serverId, section)} />;
   }
+  const first = hosts[0]?.serverId;
+  if (first) return <Redirect href={buildSettingsHostSectionRoute(first, section)} />;
 
   return <Redirect href={buildSettingsRoute()} />;
 }
@@ -43,11 +50,11 @@ export default function SettingsSectionRoute() {
   const section: SettingsSectionSlug = normalized ?? "general";
   const view = useMemo(() => ({ kind: "section" as const, section }), [section]);
 
-  // COMPAT(settingsDaemonRedirect): added 2026-07-08, remove after 2027-01-08.
-  if (rawSection === "daemon") {
+  const hostSection = normalized ? null : normalizeHostSectionSlug(rawSection);
+  if (hostSection) {
     return (
       <HostRouteBootstrapBoundary>
-        <SettingsDaemonRedirect />
+        <SettingsLocalHostRedirect section={hostSection} />
       </HostRouteBootstrapBoundary>
     );
   }

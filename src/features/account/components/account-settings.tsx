@@ -61,7 +61,10 @@ export async function AccountSettings({
   if (params.tab === 'ai') redirect('/settings?section=router&tab=endpoint');
   const section = SECTIONS.find((id) => id === params.section);
   const tab: AccountTab = ACCOUNT_TABS.find((id) => id === params.tab) ?? 'preferences';
-  const projects = (await listProjectsForUser(user.id)).map(({ id, name }) => ({ id, name }));
+  const projects = (await listProjectsForUser(user.id)).map(({ id, name }) => ({
+    id,
+    name
+  }));
 
   const content = (
     <div className='flex min-h-0 flex-1 flex-col gap-4 sm:flex-row'>
@@ -75,6 +78,7 @@ export async function AccountSettings({
         agents={!isDemoMode()}
         projects={projects}
         projectId={params.project}
+        agentPage={section === 'agents' ? params.page : undefined}
         modal={modal}
       />
       <div className='settings-content flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto'>
@@ -255,7 +259,11 @@ async function AccountOverview({ userId, clerkStatus }: { userId: string; clerkS
       count: connections.length
     },
     { tab: 'ssh', label: t('account.tabs.ssh'), count: servers.length },
-    { tab: 'sessions', label: t('account.simple.devices'), count: sessions.length }
+    {
+      tab: 'sessions',
+      label: t('account.simple.devices'),
+      count: sessions.length
+    }
   ];
 
   return (

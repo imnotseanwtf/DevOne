@@ -542,6 +542,23 @@ export class ProviderSnapshotManager {
     return client;
   }
 
+  /**
+   * Usage scopes for enabled providers that extend Claude or Codex with their own env, as an
+   * added account does (claude-2 with its own CLAUDE_CONFIG_DIR). Global usage discovery reads
+   * only the default login, so these let the usage list show every account before it has run.
+   */
+  usageAccountScopes(): UsageAccountScope[] {
+    const scopes: UsageAccountScope[] = [];
+    for (const id of this.generation.order) {
+      const definition = this.generation.definitions[id];
+      const base = definition?.derivedFromProviderId;
+      const env = definition?.configuration?.runtimeSettings?.env;
+      if (!definition?.enabled || !env || (base !== "claude" && base !== "codex")) continue;
+      scopes.push({ kind: "session", provider: base, env: { ...stringEnv(process.env), ...env } });
+    }
+    return scopes;
+  }
+
   async resolveUsageLaunch(provider: string) {
     const definition = this.generation.definitions[provider];
     if (!definition?.enabled) return undefined;
@@ -1669,4 +1686,16 @@ export function sameSnapshotRecords(
       );
     })
   );
+}
+
+export interface UsageAccountScope {
+  kind: "session";
+  provider: string;
+  env: Record<string, string>;
+}
+
+function stringEnv(env: NodeJS.ProcessEnv): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) if (value !== undefined) out[key] = value;
+  return out;
 }

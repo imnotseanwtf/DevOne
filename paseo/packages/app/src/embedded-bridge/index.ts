@@ -4,6 +4,7 @@ export {
   EmbeddedBridgeProvider,
   useEmbeddedBridge,
   useIsEmbedded,
+  useIsDevOneSettingsPage,
   type EmbeddedBridgeState,
 } from "./provider";
 export { activeChatKey } from "./routes";

@@ -146,7 +146,11 @@ export const fil: MessageShape<typeof en> = {
   devops: {
     title: 'DevOps',
     description: 'Subaybayan ang mga deployment, serbisyo, log, at kalagayan ng mga environment.',
-    tabs: { pipelines: 'Mga Pipeline', terminal: 'Terminal', containers: 'Mga Container' },
+    tabs: {
+      pipelines: 'Mga Pipeline',
+      terminal: 'Terminal',
+      containers: 'Mga Container'
+    },
     databases: 'Mga Database',
     noDatabases: 'Walang nakakonektang database.',
     readOnly: 'Pagbasa lang',
@@ -512,10 +516,27 @@ export const fil: MessageShape<typeof en> = {
       devices: 'Mga naka-sign in na device',
       manage: 'Ayusin',
       open: 'Buksan',
-      fromWeb: 'Kontrolin ang computer na ito mula sa web',
+      fromWeb: 'Kontrolin ang computer na ito mula sa web'
+    },
+    /** Paseo's settings pages, as listed under Agents in Settings. */
+    agentPages: {
+      general: 'Pangkalahatan',
+      appearance: 'Itsura',
+      chat: 'Chat',
+      shortcuts: 'Mga shortcut',
+      notifications: 'Mga notification',
       providers: 'Mga provider',
-      appearance: 'Itsura ng chat',
-      all: 'Lahat ng setting ng agent'
+      'agent-profiles': 'Mga profile ng agent',
+      tools: 'Mga tool at prompt',
+      projects: 'Mga proyekto',
+      workspaces: 'Mga workspace',
+      terminals: 'Mga terminal',
+      voice: 'Boses',
+      usage: 'Paggamit',
+      plugins: 'Mga plugin',
+      devices: 'Mga device',
+      daemon: 'Daemon',
+      about: 'Tungkol'
     },
     tabs: {
       profile: 'Profile',
