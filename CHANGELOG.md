@@ -4,6 +4,21 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.10] - 2026-12-14
+
+### Added
+
+- Desktop: open more than one window (open DevOne again, or **File → New Window**, Ctrl/Cmd+Shift+N). Windows share one sign-in, database and set of agents. On the Agents page Ctrl/Cmd+W closes the current terminal or session, and quitting asks first.
+
+### Changed
+
+- Settings: every agent setting is in DevOne's settings. **Agents** opens on General, and the settings list names each page under it (Appearance, Chat, Shortcuts, Notifications, Providers, Agent profiles, Tools & prompts, Projects, Workspaces, Terminals, Voice, Usage, Plugins, Devices, Daemon, About), each shown in place in DevOne's colours and fonts.
+- Themes: a softer DevOne dark theme and feedback when a button is pressed. JetBrains Mono is now the font for code only.
+
+### Fixed
+
+- Agents: the Usage list shows every Claude and Codex account, including one added with **Add another account** before any chat has used it.
+
 ## [1.4.9] - 2026-12-14
 
 ### Added
