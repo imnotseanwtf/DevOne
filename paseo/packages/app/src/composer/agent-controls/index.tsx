@@ -16,9 +16,12 @@ import { formatThinkingOptionLabel } from "@/agent-controls/labels";
 import { CombinedModelSelector } from "@/components/combined-model-selector";
 import {
   buildProviderSelectorProviders,
+  buildSelectableProviderSelectorProviders,
   buildSelectorProvider,
   type ProviderSelectorProvider,
 } from "@/provider-selection/provider-selection";
+import { useForkAgent } from "@/hooks/use-fork-agent";
+import { useHostFeature } from "@/runtime/host-features";
 import { filterSelectableModels } from "@/provider-selection/model-catalog";
 import { useSessionStore } from "@/stores/session-store";
 import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
@@ -1006,6 +1009,64 @@ function useAgentOptionControls(
   );
 }
 
+/**
+ * Another provider or account can't take over a running agent's process, but its chat can
+ * continue there: the model list offers every other provider, and picking one forks the whole
+ * conversation into a new chat on it. Off when the host can't fork.
+ */
+function useContinueElsewhere({
+  serverId,
+  agentId,
+  agent,
+  snapshotEntries,
+  selectModel,
+}: {
+  serverId: string;
+  agentId: string;
+  agent: AgentControlsSlice;
+  snapshotEntries: Parameters<typeof buildSelectableProviderSelectorProviders>[0];
+  /** Picking another model of the chat's own provider changes the model in place. */
+  selectModel: (modelId: string) => void;
+}): {
+  providers: ProviderSelectorProvider[];
+  select: (provider: string, modelId: string) => void;
+  /** Undefined when the host can't fork, so the model list keeps to the chat's own provider. */
+  onSelectProviderAndModel: ((provider: string, modelId: string) => void) | undefined;
+} {
+  const agentProvider = agent?.provider;
+  const toast = useToast();
+  const canFork = useHostFeature(serverId, "agentForkContext");
+  const forkAgent = useForkAgent({ serverId, toast });
+  const providers = useMemo(
+    () =>
+      canFork
+        ? buildSelectableProviderSelectorProviders(snapshotEntries, {
+            selectedProvider: null,
+          }).filter((provider) => provider.id !== agentProvider)
+        : [],
+    [agentProvider, canFork, snapshotEntries],
+  );
+  const select = useCallback(
+    (provider: string, modelId: string) => {
+      if (provider === agentProvider || !canFork) {
+        selectModel(modelId);
+        return;
+      }
+      const record = useSessionStore.getState().sessions[serverId]?.agents?.get(agentId);
+      if (!record) return;
+      void forkAgent({
+        agentId,
+        agent: record,
+        workspaceId: record.workspaceId,
+        target: record.workspaceId ? "tab" : "workspace",
+        switchTo: { provider, model: modelId },
+      });
+    },
+    [agentId, agentProvider, canFork, forkAgent, selectModel, serverId],
+  );
+  return { providers, select, onSelectProviderAndModel: canFork ? select : undefined };
+}
+
 export const AgentControls = memo(function AgentControls({
   showToolbar,
   agentId,
@@ -1048,15 +1109,6 @@ export const AgentControls = memo(function AgentControls({
     () => buildAgentProviderModels(agent?.provider, models),
     [agent?.provider, models],
   );
-  const agentModelSelectorProviders = useMemo(() => {
-    if (snapshotSelectedEntry) {
-      return [buildSelectorProvider(snapshotSelectedEntry)];
-    }
-    return buildProviderSelectorProviders({
-      providerDefinitions: agentProviderDefinitions,
-      modelsByProvider: agentProviderModels,
-    });
-  }, [agentProviderDefinitions, agentProviderModels, snapshotSelectedEntry]);
 
   const modelSelection = resolveAgentModelSelection({
     models,
@@ -1101,9 +1153,31 @@ export const AgentControls = memo(function AgentControls({
     },
     [agentId, agentProvider, client, toast, updatePreferences],
   );
+  const continueElsewhere = useContinueElsewhere({
+    serverId,
+    agentId,
+    agent,
+    snapshotEntries,
+    selectModel: handleSelectModel,
+  });
+  const selectProviderAndModel = continueElsewhere.select;
+  const agentModelSelectorProviders = useMemo(() => {
+    if (snapshotSelectedEntry) {
+      return [buildSelectorProvider(snapshotSelectedEntry), ...continueElsewhere.providers];
+    }
+    return buildProviderSelectorProviders({
+      providerDefinitions: agentProviderDefinitions,
+      modelsByProvider: agentProviderModels,
+    });
+  }, [
+    agentProviderDefinitions,
+    agentProviderModels,
+    continueElsewhere.providers,
+    snapshotSelectedEntry,
+  ]);
   const handleSelectCommandCenterModel = useCallback(
-    (_provider: AgentProvider, modelId: string) => handleSelectModel(modelId),
-    [handleSelectModel],
+    (provider: AgentProvider, modelId: string) => selectProviderAndModel(provider, modelId),
+    [selectProviderAndModel],
   );
 
   // A running agent is one provider's process, so only that provider's profiles
@@ -1278,6 +1352,7 @@ export const AgentControls = memo(function AgentControls({
             modelOptions={modelOptions}
             selectedModelId={modelSelection.activeModelId ?? undefined}
             onSelectModel={handleSelectModel}
+            onSelectProviderAndModel={continueElsewhere.onSelectProviderAndModel}
             agentProfiles={agentProfiles}
             onApplyAgentProfile={agentProfiles?.applyProfile}
             onEditAgentProfiles={handleEditAgentProfiles}

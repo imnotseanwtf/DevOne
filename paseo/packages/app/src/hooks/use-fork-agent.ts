@@ -57,6 +57,11 @@ export interface ForkAgentRequest {
   workspaceId?: string;
   target: AssistantForkTarget;
   boundary?: ForkAgentBoundary;
+  /**
+   * Continue on another provider or account (claude-2, codex, …) with this model. The new draft
+   * starts in that provider's default mode and options, since modes and options are per provider.
+   */
+  switchTo?: { provider: string; model: string };
 }
 
 export interface UseForkAgentInput {
@@ -90,7 +95,20 @@ function buildChatHistoryAttachment(input: {
   };
 }
 
-function buildForkDraftSetup(agent: ForkAgentSource): WorkspaceDraftTabSetup | undefined {
+export function buildForkDraftSetup(
+  agent: ForkAgentSource,
+  switchTo?: ForkAgentRequest["switchTo"],
+): WorkspaceDraftTabSetup | undefined {
+  if (switchTo && switchTo.provider !== agent.provider) {
+    return {
+      provider: switchTo.provider,
+      cwd: agent.cwd,
+      modeId: null,
+      model: switchTo.model || null,
+      thinkingOptionId: null,
+      providerOptions: {},
+    };
+  }
   if (!agent.provider) {
     return undefined;
   }
@@ -127,7 +145,7 @@ export function useForkAgent(
   const client = useSessionStore((state) => state.sessions[serverId]?.client ?? null);
   const supportsAgentForkContext = useHostFeature(serverId, "agentForkContext") && !readOnly;
 
-  return useStableEvent(async ({ agentId, agent, workspaceId, target, boundary }) => {
+  return useStableEvent(async ({ agentId, agent, workspaceId, target, boundary, switchTo }) => {
     try {
       if (!supportsAgentForkContext) {
         toast?.error(t("message.actions.forkUnavailable"));
@@ -136,7 +154,7 @@ export function useForkAgent(
       if (!client) {
         throw new Error(t("workspace.terminal.hostDisconnected"));
       }
-      const draftSetup = buildForkDraftSetup(agent);
+      const draftSetup = buildForkDraftSetup(agent, switchTo);
       const prepareForkDraft = async () => {
         const draftId = generateDraftId();
         const payload = await client.buildAgentForkContext(agentId, boundary);

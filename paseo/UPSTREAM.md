@@ -94,6 +94,11 @@ Add a line here for every change, as the license asks.
   the settings sidebar in `screens/settings-screen.tsx`. `app/settings/[section].tsx` sends a host
   section without a host (`/settings/providers`) to this computer's daemon, else the first host;
   it used to do that only for `/settings/daemon`.
+- Continue a chat on another provider or account: a running chat's model button
+  (`composer/agent-controls/index.tsx`, `useContinueElsewhere`) also lists the other selectable
+  providers. Picking one forks the whole conversation (`useForkAgent` with `switchTo` in
+  `hooks/use-fork-agent.ts`) into a new tab on that provider and model, in its default mode.
+  Models of the chat's own provider still change in place.
 
 ## Taking a new Paseo release
 
