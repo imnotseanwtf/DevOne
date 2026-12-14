@@ -62,6 +62,13 @@ To run the full local app (embedded database and bundled server) without packagi
 On Linux and Windows the window has no system title bar: DevOne's top bar moves the window, and the
 minimize, maximize and close buttons sit in its top right corner. macOS keeps its own title bar.
 
+Opening DevOne again, or **File → New Window** (Ctrl/Cmd+Shift+N), opens another window. Windows
+share one sign-in, database and set of agents.
+
+On the Agents page, Ctrl+W (Cmd+W on macOS) closes the current terminal or session, also while a
+terminal has focus, so it doesn't delete a word there. **File → Close Window** is Ctrl/Cmd+Shift+W.
+Quitting asks for confirmation, and so does closing the last window on Linux and Windows.
+
 ## Agents
 
 The app includes [Paseo](https://github.com/getpaseo/paseo), built from DevOne's copy of its

@@ -62,12 +62,30 @@ let choosingDatabase = false;
 // The boot screen (ui/splash.html) shows what the app is really doing. Stages are
 // kept so a screen that loads after the first one still gets them all.
 const splashStages = [];
-let mainWindow = null;
+// The DevOne windows. They share one server, sign-in and set of agents.
+const appWindows = new Set();
+// Each window's sign-in state (connectWindow).
+const connections = new WeakMap();
+// Opens another window; set once the app has a server to show.
+let openWindow = null;
+
+/** The focused DevOne window, else the newest one. */
+function currentWindow() {
+  const focused = BrowserWindow.getFocusedWindow();
+  return appWindows.has(focused) ? focused : ([...appWindows].at(-1) ?? null);
+}
+
+/** The DevOne window showing these web contents, if any. */
+function windowOf(contents) {
+  return [...appWindows].find((win) => pageContents(win) === contents) ?? null;
+}
 
 function stage(id, label) {
   const message = { id, label, at: Date.now() };
   splashStages.push(message);
-  if (displaying(mainWindow, 'splash')) pageContents(mainWindow).send('splash:stage', message);
+  for (const win of appWindows) {
+    if (displaying(win, 'splash')) pageContents(win).send('splash:stage', message);
+  }
 }
 
 function displaying(win, name) {
@@ -88,7 +106,7 @@ function fromPage(event, win, name) {
 }
 
 ipcMain.handle('splash:stages', (event) =>
-  fromPage(event, mainWindow, 'splash') ? splashStages : []
+  fromPage(event, windowOf(event.sender), 'splash') ? splashStages : []
 );
 
 // Window background before the page paints, so there is no white flash.
@@ -281,6 +299,7 @@ async function startLocalServer(config) {
   serverProcess.once('exit', (code) => {
     serverProcess = null;
     if (code !== 0 && !quitting) {
+      quitting = true;
       dialog.showErrorBox(
         'DevOne server stopped',
         `The server exited with code ${code}. Details are in ${logPath()}`
@@ -337,7 +356,11 @@ function createWindow(partition) {
     sandbox: true,
     nodeIntegration: false
   };
+  // Offset from the window in front, so a new one doesn't hide it exactly.
+  const previous = currentWindow();
+  const [x, y] = previous && !previous.isMaximized() ? previous.getPosition() : [];
   const win = new BrowserWindow({
+    ...(x !== undefined && { x: x + 32, y: y + 32 }),
     width: 1440,
     height: 900,
     minWidth: 960,
@@ -361,14 +384,47 @@ function createWindow(partition) {
   void pageContents(win)
     .loadFile(ui('splash'))
     .catch(() => {});
-  mainWindow = win;
+  appWindows.add(win);
+  forwardCloseTab(pageContents(win));
+  // Closing the last window quits (except on macOS), so it asks first, like Quit.
+  win.on('close', (event) => {
+    if (quitting || process.platform === 'darwin' || appWindows.size > 1) return;
+    event.preventDefault();
+    app.quit();
+  });
   win.once('closed', () => {
-    if (mainWindow === win) {
-      cancelSignIn();
-      mainWindow = null;
-    }
+    appWindows.delete(win);
+    if (signInAttempt?.win === win) cancelSignIn();
   });
   return win;
+}
+
+// Paseo runs in a frame, so it uses its browser shortcuts, where closing a tab is Alt+Shift+W.
+// Ctrl+W (Cmd+W on macOS) is passed to it as that, to close the terminal or session.
+const CLOSE_TAB_SCRIPT = `(document.activeElement ?? document.body).dispatchEvent(
+  new KeyboardEvent('keydown', {
+    key: 'W', code: 'KeyW', altKey: true, shiftKey: true, bubbles: true, cancelable: true
+  })
+)`;
+
+function forwardCloseTab(contents) {
+  contents.on('before-input-event', (event, input) => {
+    const mac = process.platform === 'darwin';
+    if (
+      input.type !== 'keyDown' ||
+      input.code !== 'KeyW' ||
+      !(mac ? input.meta : input.control) ||
+      (mac ? input.control : input.meta) ||
+      input.alt ||
+      input.shift
+    )
+      return;
+    const frame = contents.focusedFrame;
+    if (!frame?.parent) return;
+    event.preventDefault();
+    if (input.isAutoRepeat) return;
+    void frame.executeJavaScript(CLOSE_TAB_SCRIPT).catch((error) => log(`[agents] ${error}`));
+  });
 }
 
 function parseUrl(address) {
@@ -462,7 +518,7 @@ async function shareAgents(win, origin) {
 async function showRemoteAccess() {
   const options = { type: 'info', title: 'Remote access', message: 'Remote access' };
   const show = (more) => {
-    const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+    const parent = currentWindow() ?? undefined;
     const all = { ...options, ...more };
     return parent ? dialog.showMessageBox(parent, all) : dialog.showMessageBox(all);
   };
@@ -504,7 +560,7 @@ function openRemoteWindow() {
     autoHideMenuBar: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0b' : '#f4f4f5',
     icon: path.join(__dirname, 'icon.png'),
-    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+    parent: currentWindow() ?? undefined,
     webPreferences: {
       preload: path.join(__dirname, 'remote-preload.js'),
       contextIsolation: true,
@@ -553,7 +609,6 @@ function copyText(text) {
   return clipboard.readText() === text;
 }
 
-let remoteConnection = null;
 let signInAttempt = null;
 
 function cancelSignIn() {
@@ -561,11 +616,11 @@ function cancelSignIn() {
   signInAttempt = null;
   current?.controller.abort();
   current?.cancel();
-  if (remoteConnection) sendConnectionState();
+  sendConnectionState();
 }
 
-function connectionState() {
-  const current = remoteConnection;
+function connectionState(win) {
+  const current = connections.get(win);
   if (!current) return null;
   return {
     server: current.display,
@@ -580,13 +635,15 @@ function connectionState() {
 }
 
 function sendConnectionState() {
-  if (displaying(mainWindow, 'connect')) {
-    pageContents(mainWindow).send('connection:state', connectionState());
+  for (const win of appWindows) {
+    if (displaying(win, 'connect')) {
+      pageContents(win).send('connection:state', connectionState(win));
+    }
   }
 }
 
 function showConnection(win, connection, error = '') {
-  if (win.isDestroyed() || remoteConnection !== connection) return;
+  if (win.isDestroyed() || connections.get(win) !== connection) return;
   connection.error = error;
   if (displaying(win, 'connect')) sendConnectionState();
   else
@@ -614,9 +671,9 @@ async function openRemote(win, connection) {
   sendConnectionState();
   try {
     await probeServer(connection.origin);
-    if (win.isDestroyed() || remoteConnection !== connection) return;
+    if (win.isDestroyed() || connections.get(win) !== connection) return;
     await shareAgents(win, connection.origin).catch((error) => log(`[agents] ${error}`));
-    if (win.isDestroyed() || remoteConnection !== connection) return;
+    if (win.isDestroyed() || connections.get(win) !== connection) return;
     connection.ready = true;
     if (await hasSession(win, connection.origin))
       await pageContents(win).loadURL(connection.origin);
@@ -625,7 +682,7 @@ async function openRemote(win, connection) {
     // ERR_ABORTED is normal when the navigation guard sends an expired session to connect.html.
     if (
       !win.isDestroyed() &&
-      remoteConnection === connection &&
+      connections.get(win) === connection &&
       error.code !== 'ERR_ABORTED' &&
       error.errno !== -3
     ) {
@@ -750,7 +807,7 @@ function connectWindow(win, address, { label = '', local = false } = {}) {
     checking: false,
     error: ''
   };
-  remoteConnection = connection;
+  connections.set(win, connection);
   protectRemotePermissions(pageContents(win).session, origin);
   protectRemoteNavigation(win, connection);
   void openRemote(win, connection);
@@ -762,28 +819,32 @@ function createRemoteWindow(address) {
   return connectWindow(createWindow(origin ? partitionFor(origin) : 'remote-invalid'), address);
 }
 
-ipcMain.handle('connection:get', (event) =>
-  fromPage(event, mainWindow, 'connect') ? connectionState() : null
-);
+ipcMain.handle('connection:get', (event) => {
+  const win = windowOf(event.sender);
+  return fromPage(event, win, 'connect') ? connectionState(win) : null;
+});
 ipcMain.handle('connection:copy-link', (event) => {
-  if (!fromPage(event, mainWindow, 'connect') || !signInAttempt?.url) return false;
+  if (!fromPage(event, windowOf(event.sender), 'connect') || !signInAttempt?.url) return false;
   return copyText(signInAttempt.url);
 });
 ipcMain.handle('connection:settings', (event) => {
-  if (fromPage(event, mainWindow, 'connect') && !process.env.DEVONE_URL) void openSettings();
+  const win = windowOf(event.sender);
+  if (fromPage(event, win, 'connect') && !process.env.DEVONE_URL) void openSettings();
 });
 ipcMain.handle('connection:retry', (event) => {
-  if (fromPage(event, mainWindow, 'connect') && remoteConnection && !signInAttempt) {
-    void openRemote(mainWindow, remoteConnection);
+  const win = windowOf(event.sender);
+  const connection = connections.get(win);
+  if (fromPage(event, win, 'connect') && connection && !signInAttempt) {
+    void openRemote(win, connection);
   }
 });
 ipcMain.handle('connection:cancel', (event) => {
-  if (fromPage(event, mainWindow, 'connect')) cancelSignIn();
+  if (fromPage(event, windowOf(event.sender), 'connect')) cancelSignIn();
 });
 
 ipcMain.handle('connection:sign-in', async (event) => {
-  const win = mainWindow;
-  const connection = remoteConnection;
+  const win = windowOf(event.sender);
+  const connection = connections.get(win);
   if (
     !fromPage(event, win, 'connect') ||
     !connection?.ready ||
@@ -793,7 +854,7 @@ ipcMain.handle('connection:sign-in', async (event) => {
     return;
   const { origin } = connection;
   // The link stays on the card while Desktop waits, to open in another browser on this computer.
-  const attempt = { controller: new AbortController(), url: null };
+  const attempt = { controller: new AbortController(), url: null, win };
   Object.assign(
     attempt,
     startSignIn({
@@ -829,6 +890,14 @@ ipcMain.handle('connection:sign-in', async (event) => {
     if (signInAttempt !== attempt || win.isDestroyed()) return;
     await pageContents(win).loadURL(origin);
     win.focus();
+    // Windows share the sign-in, so the others waiting on it can open the workspace too.
+    for (const other of appWindows) {
+      if (other !== win && displaying(other, 'connect')) {
+        void pageContents(other)
+          .loadURL(origin)
+          .catch(() => {});
+      }
+    }
   } catch (error) {
     if (signInAttempt === attempt && !win.isDestroyed()) {
       const aborted = error.code === 'ERR_ABORTED' || error.errno === -3;
@@ -841,6 +910,12 @@ ipcMain.handle('connection:sign-in', async (event) => {
     }
   }
 });
+
+function restart() {
+  quitting = true;
+  app.relaunch();
+  app.quit();
+}
 
 // The database connection settings: a small modal window (settings.html) that
 // talks to the handlers below through settings-preload.js.
@@ -926,10 +1001,7 @@ ipcMain.handle('server:save', async (event, url) => {
       configPath(),
       JSON.stringify({ ...readConfig(), url: origin, setupDone: true }, null, 2)
     );
-    setImmediate(() => {
-      app.relaunch();
-      app.quit();
-    });
+    setImmediate(restart);
     return { ok: true, restart: true };
   } catch (error) {
     return { ok: false, error: error.message };
@@ -962,10 +1034,7 @@ ipcMain.handle('database:save', async (event, { mode, url }) => {
       setImmediate(() => settingsWindow?.close());
       return { ok: true, restart: false };
     }
-    setImmediate(() => {
-      app.relaunch();
-      app.quit();
-    });
+    setImmediate(restart);
     return { ok: true, restart: true };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
@@ -996,10 +1065,7 @@ ipcMain.handle('app:reset', async (event) => {
   fs.writeFileSync(resetPath(), JSON.stringify({ deleteData: Boolean(checkboxChecked) }), {
     mode: 0o600
   });
-  setImmediate(() => {
-    app.relaunch();
-    app.quit();
-  });
+  setImmediate(restart);
   return { ok: true };
 });
 
@@ -1032,14 +1098,11 @@ async function applyPendingReset() {
   fs.rmSync(resetPath(), { force: true });
 }
 
-// The DevOne page in the main window, served by the server it is connected to.
+// The DevOne page in one of the app's windows, served by the server it is connected to.
 function fromWorkspace(event) {
-  const origin = remoteConnection?.origin;
+  const origin = connections.get(windowOf(event.sender))?.origin;
   return Boolean(
     origin &&
-    mainWindow &&
-    !mainWindow.isDestroyed() &&
-    event.sender === pageContents(mainWindow) &&
     event.senderFrame &&
     !event.senderFrame.parent &&
     parseUrl(event.senderFrame.url)?.origin === origin
@@ -1067,21 +1130,19 @@ ipcMain.handle('host:open-editor', async (event, input) => {
   await editors.openTarget(input);
 });
 ipcMain.handle('host:pick-directory', async (event) => {
-  if (!fromWorkspace(event) || !mainWindow || mainWindow.isDestroyed()) return null;
-  const result = await dialog.showOpenDialog(mainWindow, {
+  if (!fromWorkspace(event)) return null;
+  const result = await dialog.showOpenDialog(windowOf(event.sender), {
     properties: ['openDirectory', 'createDirectory']
   });
   return result.canceled ? null : (result.filePaths[0] ?? null);
 });
 
 function sendUpdateState(state) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    pageContents(mainWindow).send('updates:state', state);
-  }
+  for (const win of appWindows) pageContents(win).send('updates:state', state);
 }
 
 function messageBox(options) {
-  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  const parent = currentWindow();
   return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
 }
 
@@ -1158,6 +1219,23 @@ function stopServices() {
   return stoppingServices;
 }
 
+function confirmQuit() {
+  const options = {
+    type: 'question',
+    title: 'Quit DevOne',
+    message: 'Quit DevOne?',
+    detail: 'Agents and terminals running on this computer will stop.',
+    buttons: ['Quit', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true
+  };
+  const parent = currentWindow();
+  return (
+    (parent ? dialog.showMessageBoxSync(parent, options) : dialog.showMessageBoxSync(options)) === 0
+  );
+}
+
 function buildMenu(canEditConnection) {
   const isMac = process.platform === 'darwin';
   Menu.setApplicationMenu(
@@ -1167,12 +1245,19 @@ function buildMenu(canEditConnection) {
         label: 'File',
         submenu: [
           {
+            label: 'New Window',
+            accelerator: 'CmdOrCtrl+Shift+N',
+            click: () => openWindow?.()
+          },
+          {
             label: 'Connection…',
             enabled: canEditConnection,
             click: () => void openSettings()
           },
           { type: 'separator' },
-          isMac ? { role: 'close' } : { role: 'quit' }
+          // Not Ctrl/Cmd+W: that closes the terminal or session on the Agents page.
+          { role: 'close', accelerator: 'CmdOrCtrl+Shift+W' },
+          ...(isMac ? [] : [{ role: 'quit' }])
         ]
       },
       {
@@ -1181,7 +1266,10 @@ function buildMenu(canEditConnection) {
       },
       { role: 'editMenu' },
       { role: 'viewMenu' },
-      { role: 'windowMenu' },
+      // Electron's own Window menu closes the window with Ctrl+W outside macOS.
+      isMac
+        ? { role: 'windowMenu' }
+        : { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] },
       {
         role: 'help',
         submenu: [{ label: 'Check for Updates…', click: () => void checkForUpdates() }]
@@ -1194,7 +1282,9 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
+  // Opening DevOne again opens another window of the running app.
   app.on('second-instance', () => {
+    if (openWindow) return void openWindow();
     const [win] = BrowserWindow.getAllWindows();
     if (win) {
       if (win.isMinimized()) win.restore();
@@ -1230,17 +1320,19 @@ if (!gotLock) {
       }
       const remote = process.env.DEVONE_URL || config.url;
       if (remote) {
-        win = createRemoteWindow(remote);
+        openWindow = () => createRemoteWindow(remote);
+        win = openWindow();
         app.on('activate', () => {
-          if (!mainWindow) createRemoteWindow(remote);
+          if (!appWindows.size) openWindow();
         });
       } else {
         win = createWindow();
         const origin = await startLocalServer(config);
         const label = customDatabaseUrl(config) ? 'This computer, your database' : 'This computer';
         connectWindow(win, origin, { label, local: true });
+        openWindow = () => connectWindow(createWindow(), origin, { label, local: true });
         app.on('activate', () => {
-          if (!mainWindow) connectWindow(createWindow(), origin, { label, local: true });
+          if (!appWindows.size) openWindow();
         });
       }
     } catch (error) {
@@ -1264,6 +1356,7 @@ if (!gotLock) {
       } else {
         dialog.showErrorBox('DevOne could not start', message);
       }
+      quitting = true;
       app.quit();
     }
   });
@@ -1276,6 +1369,8 @@ if (!gotLock) {
 
   // Stop the agents and the server, then shut the database down cleanly before quitting.
   app.on('before-quit', (event) => {
+    // Quits the app asks for itself (restart, update, failure) set `quitting` first.
+    if (!quitting && !confirmQuit()) return event.preventDefault();
     quitting = true;
     cancelSignIn();
     serverProcess?.kill();
