@@ -4,6 +4,13 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [1.4.9] - 2026-12-14
+
+### Added
+
+- Agents: right-click a chat in the sidebar to attach its folder to the project (or detach it), or to **Archive chat**. An archived chat leaves the list and stays in History; a chat that is still working asks first, because archiving stops it.
+- Agents: more than one Claude or Codex account. On the provider's page in settings, **Add another account** adds "Claude 2" (and so on) with its own login, and its page shows the command that signs it in. Pick the account from the model button when you start a chat, for example when the first account reaches its limit; the button names it ("Opus 5.5 · Claude 2").
+
 ## [1.4.8] - 2026-12-11
 
 ### Added
