@@ -78,11 +78,15 @@ export function useIsEmbedded(): boolean {
 const OPENED_AS_SETTINGS_PAGE =
   isWeb &&
   typeof window !== "undefined" &&
+  window.parent !== window &&
   new URLSearchParams(window.location.search).get("devone") === "settings";
 
-/** Embedded as one of DevOne's settings pages, so Paseo's own settings sidebar is hidden. */
-export function useIsDevOneSettingsPage(): boolean {
-  return useIsEmbedded() && OPENED_AS_SETTINGS_PAGE;
+/**
+ * Framed as one of DevOne's settings pages, so Paseo's own settings sidebar is hidden. True from
+ * the first paint: waiting for DevOne's hello would show that sidebar until it arrives.
+ */
+export function isDevOneSettingsPage(): boolean {
+  return OPENED_AS_SETTINGS_PAGE;
 }
 
 /** Read allowed parent origins from localStorage. Web only. */

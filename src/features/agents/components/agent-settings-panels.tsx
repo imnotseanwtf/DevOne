@@ -1,8 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   SettingsBack,
   SettingsRow,
@@ -12,6 +13,7 @@ import { useAgentFrame } from '@/features/agents/components/agent-frame-provider
 import { AddDevice } from '@/features/agents/components/agents-devices';
 import { usePaseoBridge } from '@/features/agents/use-paseo-bridge';
 import { useT } from '@/i18n/client';
+import { cn } from '@/lib/utils';
 
 /**
  * Paseo's settings pages, each shown in DevOne's settings. Paseo sends a page without a computer
@@ -71,7 +73,7 @@ export function AgentSettingsPanel({ page }: { page?: string }) {
         </SettingsRow>
       )}
       {frameSrc ? (
-        <AgentSettingsPage page={open} frameSrc={frameSrc} />
+        <AgentSettingsPage key={open} page={open} frameSrc={frameSrc} />
       ) : (
         <p className='text-muted-foreground border-t py-3 text-sm' role='status'>
           {why}
@@ -81,27 +83,51 @@ export function AgentSettingsPanel({ page }: { page?: string }) {
   );
 }
 
+/** Time for Paseo to repaint with DevOne's look, which it is sent when it first answers. */
+const REPAINT_MS = 150;
+
 /**
  * One Paseo settings page, drawn in place. It is embedded like the agents frame, so it takes
  * DevOne's colours and fonts, and `devone=settings` hides Paseo's own list of settings pages.
+ * Covered until it has that look, so Paseo's own never shows.
  */
 function AgentSettingsPage({ page, frameSrc }: { page: AgentPage; frameSrc: string }) {
   const t = useT();
   const [frame, setFrame] = useState<HTMLIFrameElement | null>(null);
-  usePaseoBridge(frame, frameSrc);
+  const { listed, listTimedOut } = usePaseoBridge(frame, frameSrc);
+  const answered = listed || listTimedOut;
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!answered) return;
+    const timer = setTimeout(() => setShown(true), REPAINT_MS);
+    return () => clearTimeout(timer);
+  }, [answered]);
   const src = new URL(`/settings/${page}`, frameSrc);
   src.searchParams.set('devone', 'settings');
   return (
-    // Paseo needs its full application capabilities.
-    // oxlint-disable-next-line react/iframe-missing-sandbox
-    <iframe
-      ref={setFrame}
-      key={page}
-      className='-mx-4 block min-h-96 w-[calc(100%+2rem)] flex-1 md:-mx-6 md:w-[calc(100%+3rem)]'
-      title={t(`account.agentPages.${page}`)}
-      src={src.href}
-      allow='clipboard-read; clipboard-write; microphone; local-network-access; loopback-network'
-    />
+    <div className='relative -mx-4 flex min-h-96 flex-1 md:-mx-6'>
+      {/* Paseo needs its full application capabilities. */}
+      {/* oxlint-disable-next-line react/iframe-missing-sandbox */}
+      <iframe
+        ref={setFrame}
+        className={cn('block w-full flex-1', !shown && 'opacity-0')}
+        inert={!shown}
+        title={t(`account.agentPages.${page}`)}
+        src={src.href}
+        allow='clipboard-read; clipboard-write; microphone; local-network-access; loopback-network'
+      />
+      {!shown && (
+        <div
+          className='absolute inset-0 space-y-3 p-4 md:p-6'
+          role='status'
+          aria-label={t('common.loading')}
+        >
+          <Skeleton className='h-7 w-40' />
+          <Skeleton className='h-16' />
+          <Skeleton className='h-16' />
+        </div>
+      )}
+    </div>
   );
 }
 

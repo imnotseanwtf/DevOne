@@ -32,7 +32,8 @@ export interface PaseoBridge {
   archive: (key: string) => void;
 }
 
-const HELLO_EVERY_MS = 1000;
+// Short, so Paseo takes on DevOne's look soon after it starts.
+const HELLO_EVERY_MS = 200;
 const GIVE_UP_AFTER_MS = 15000;
 
 export const NO_CHATS = {

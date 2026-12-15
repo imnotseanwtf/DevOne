@@ -35,6 +35,7 @@ import { useAttachedFolders, useMovedChats } from '@/features/agents/attached-fo
 import { chatAge, chatsInProject, type PaseoChat } from '@/features/agents/bridge';
 import { useAgentFrame } from '@/features/agents/components/agent-frame-provider';
 import { useT } from '@/i18n/client';
+import { cn } from '@/lib/utils';
 
 /** Dark enough for the white initial on each. */
 const CHIP_COLORS = [
@@ -415,23 +416,24 @@ function Note({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ChatRow({
-  chat,
-  active,
-  onClick
-}: {
+/**
+ * The rest of the props come from the context menu trigger wrapping the row, which needs its
+ * handlers and ref on the button: without them a right-click does nothing.
+ */
+type ChatRowProps = Omit<React.ComponentProps<typeof SidebarMenuButton>, 'children'> & {
   chat: PaseoChat;
   active: boolean;
-  onClick: () => void;
-}) {
+};
+
+function ChatRow({ chat, active, className, ...props }: ChatRowProps) {
   const t = useT();
   const project = chat.project.trim();
   return (
     <SidebarMenuButton
+      {...props}
       isActive={active}
       aria-current={active ? 'page' : undefined}
-      className='h-auto flex-col items-stretch gap-0.5 py-1.5'
-      onClick={onClick}
+      className={cn('h-auto flex-col items-stretch gap-0.5 py-1.5', className)}
     >
       <span className='text-muted-foreground flex items-center gap-2 text-[11.5px] font-normal'>
         <span
@@ -454,15 +456,7 @@ function ChatRow({
 }
 
 /** One chat in the sidebar collapsed to icons. */
-function CompactChatRow({
-  chat,
-  active,
-  onClick
-}: {
-  chat: PaseoChat;
-  active: boolean;
-  onClick: () => void;
-}) {
+function CompactChatRow({ chat, active, ...props }: ChatRowProps) {
   const t = useT();
   const project = chat.project.trim();
   const title = chat.title || t('agents.newChat');
@@ -478,11 +472,11 @@ function CompactChatRow({
   const label = [project, title, state?.label].filter(Boolean).join(' · ');
   return (
     <SidebarMenuButton
+      {...props}
       isActive={active}
       aria-current={active ? 'page' : undefined}
       aria-label={label}
       tooltip={label}
-      onClick={onClick}
     >
       <span
         className='relative flex size-4 shrink-0 items-center justify-center rounded-[4px] text-[9px] font-semibold text-white'
