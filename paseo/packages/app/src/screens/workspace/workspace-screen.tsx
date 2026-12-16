@@ -871,6 +871,21 @@ function WorkspaceDocumentTitleEffectSlot({
  * The header floats over a conversation's timeline. A draft and the agent it creates share one
  * timeline, so their surfaces match and the timeline does not move when the tab retargets.
  */
+// DevOne: Open follows the chat on screen into the worktree it moved to.
+function useOpenDirectory(
+  serverId: string,
+  activeTab: WorkspaceTabDescriptor | null,
+  workspaceDirectory: string | null,
+): string {
+  const agentId = activeTab?.target.kind === "agent" ? activeTab.target.agentId : null;
+  const worktreePath = useSessionStore((state) => {
+    const agent = state.sessions[serverId]?.agents.get(agentId ?? "");
+    const path = agent?.runtimeInfo?.extra?.worktreePath;
+    return typeof path === "string" ? path : null;
+  });
+  return worktreePath ?? workspaceDirectory ?? "";
+}
+
 function floatsHeaderOverContent(activeTab: WorkspaceTabDescriptor | null): boolean {
   return supportsStreamTopOverlay && (activeTab?.kind === "agent" || activeTab?.kind === "draft");
 }
@@ -2933,6 +2948,11 @@ function WorkspaceScreenContent({
   });
 
   const activeTabDescriptor = useMemo(() => activeTab?.descriptor ?? null, [activeTab]);
+  const openDirectory = useOpenDirectory(
+    normalizedServerId,
+    activeTabDescriptor,
+    workspaceDirectory,
+  );
   const activeFileFields = getWorkspaceFileLocationFields(activeTabDescriptor);
   const activeFilePath = activeFileFields.path;
   const activeFileLineStart = activeFileFields.lineStart;
@@ -3259,6 +3279,7 @@ function WorkspaceScreenContent({
             serverId={normalizedServerId}
             workspaceId={normalizedWorkspaceId}
             cwd={workspaceDirectory}
+            openDirectory={openDirectory}
             workspace={workspaceDescriptor}
             branchName={currentBranchName}
             isGitCheckout={isGitCheckout}
@@ -3285,7 +3306,7 @@ function WorkspaceScreenContent({
             {workspaceDirectory ? (
               <WorkspaceOpenInEditorButton
                 serverId={normalizedServerId}
-                cwd={workspaceDirectory}
+                cwd={openDirectory}
                 projectId={workspaceDescriptor?.projectId ?? null}
                 activeFile={activeFileLocation}
                 hideLabels
@@ -3316,6 +3337,7 @@ function WorkspaceScreenContent({
       normalizedServerId,
       normalizedWorkspaceId,
       workspaceDirectory,
+      openDirectory,
       activeFileLocation,
       liveTerminalIds,
       scriptActions,

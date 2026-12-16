@@ -105,3 +105,6 @@ Add a line here for every change, as the license asks.
 
 Compare the old and new release in Paseo's repository, apply that difference to this folder, then
 update the release and commit above.
+- `packages/server`, `packages/app`: a Claude chat that moves with `EnterWorktree` reports the folder
+  as `runtimeInfo.extra.worktreePath` (`agent/providers/claude/worktree.ts`), and the header's Open
+  button uses it while that chat is on screen.

@@ -4,6 +4,10 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+
+- Agents: when a Claude chat moves to another worktree, **Open** (VSCodium, VS Code, …) now opens that folder instead of the one the workspace started in.
+
 ## [1.4.11] - 2026-12-14
 
 ### Added

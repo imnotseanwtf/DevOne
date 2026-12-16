@@ -87,9 +87,11 @@ export function EmbeddedWorkspaceHeader(
     workspace: WorkspaceDescriptor | null;
     branchName: string | null;
     activeFile: WorkspaceFileLocation | null;
+    /** The folder Open uses: the chat's worktree when it moved to one. */
+    openDirectory: string;
   },
 ): ReactElement {
-  const { workspace, branchName, activeFile, ...panel } = props;
+  const { workspace, branchName, activeFile, openDirectory, ...panel } = props;
   const projectId = workspace?.projectId ?? null;
   return (
     <>
@@ -103,7 +105,7 @@ export function EmbeddedWorkspaceHeader(
       />
       <WorkspaceOpenInEditorButton
         serverId={panel.serverId}
-        cwd={panel.cwd}
+        cwd={openDirectory}
         projectId={projectId}
         activeFile={activeFile}
         hideLabels

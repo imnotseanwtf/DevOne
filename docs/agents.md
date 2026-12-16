@@ -42,7 +42,7 @@ follow DevOne; its font sizes still apply.
 
 Beside a chat, the header shows its branch, an **Open** button and one menu. Press the branch to
 search the branches and switch. **Open** opens the folder in your editor; its arrow picks another
-editor. The menu commits, pushes and opens pull requests, shows changes, runs project scripts, and
+editor. When a Claude chat moves to another worktree, **Open** follows it. The menu commits, pushes and opens pull requests, shows changes, runs project scripts, and
 **Switch project…** searches your other projects and moves to one's folder (**Add project…** adds
 one).
 

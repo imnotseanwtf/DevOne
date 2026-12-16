@@ -35,6 +35,7 @@ import {
   mapClaudeFailedToolCall,
   mapClaudeRunningToolCall,
 } from "./tool-call-mapper.js";
+import { nextWorktreePath } from "./worktree.js";
 import {
   mapTaskNotificationSystemRecordToToolCall,
   mapTaskNotificationUserContentToToolCall,
@@ -2564,6 +2565,7 @@ class ClaudeAgentSession implements AgentSession {
   private cachedRuntimeInfo: AgentRuntimeInfo | null = null;
   private lastOptionsModel: string | null = null;
   private lastRuntimeModel: string | null = null;
+  private worktreePath: string | null = null;
   private readonly resultMeter = new ClaudeResultMeter();
   private compacting = false;
   private compactionMarkerOpen = false;
@@ -2687,10 +2689,11 @@ class ClaudeAgentSession implements AgentSession {
       this.config.providerOptions.ultracode === true
         ? { thinkingOptionId: CLAUDE_ULTRACODE_THINKING_OPTION_ID }
         : {}),
-      ...(this.lastRuntimeModel
+      ...(this.lastRuntimeModel || this.worktreePath
         ? {
             extra: {
-              runtimeModel: this.lastRuntimeModel,
+              ...(this.lastRuntimeModel ? { runtimeModel: this.lastRuntimeModel } : {}),
+              ...(this.worktreePath ? { worktreePath: this.worktreePath } : {}),
             },
           }
         : {}),
@@ -5815,6 +5818,7 @@ class ClaudeAgentSession implements AgentSession {
    */
   private buildSubagentEffortHooks(): NonNullable<ClaudeOptions["hooks"]> {
     const observe = async (input: unknown): Promise<Record<string, never>> => {
+      this.observeWorktree(input);
       try {
         for (const event of foldSubagentObservations(
           this.taskProtocolSource.observeHook(input as ClaudeHookObservationInput),
@@ -5834,6 +5838,15 @@ class ClaudeAgentSession implements AgentSession {
       PostToolUse: [{ hooks: [observe] }],
       SubagentStop: [{ hooks: [observe] }],
     };
+  }
+
+  private observeWorktree(input: unknown): void {
+    // PreToolUse reports the folder from before the tool ran.
+    if ((input as { hook_event_name?: string }).hook_event_name !== "PostToolUse") return;
+    const next = nextWorktreePath(this.worktreePath, input, this.config.cwd);
+    if (next === this.worktreePath) return;
+    this.worktreePath = next;
+    this.cachedRuntimeInfo = null;
   }
 
   // Observation-only, like the effort hooks: it never alters turn control.
