@@ -633,6 +633,8 @@ export default function TerminalEmulator({
       ref={rootRef}
       data-testid={testId}
       data-terminal-scrollbar-root="true"
+      // Keeps the interface-font rule (appearance/apply-root-font.web.ts) off the terminal.
+      data-pmono=""
       style={rootDivStyle}
       onPointerDown={handleRootPointerDown}
       onPointerMove={handleRootPointerMove}

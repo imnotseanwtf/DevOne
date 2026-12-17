@@ -108,3 +108,5 @@ update the release and commit above.
 - `packages/server`, `packages/app`: a Claude chat that moves with `EnterWorktree` reports the folder
   as `runtimeInfo.extra.worktreePath` (`agent/providers/claude/worktree.ts`), and the header's Open
   button uses it while that chat is on screen.
+- `packages/app`: the terminal is marked `data-pmono`, so the interface-font rule leaves it alone,
+  and when embedded it uses DevOne's code font (`components/terminal-pane.tsx`).

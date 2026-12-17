@@ -7,6 +7,7 @@ All notable changes to DevOne are listed here. The format follows [Keep a Change
 ### Fixed
 
 - Agents: when a Claude chat moves to another worktree, **Open** (VSCodium, VS Code, …) now opens that folder instead of the one the workspace started in.
+- Agents: terminal text is no longer spread out or drawn in the wrong font; the terminal uses DevOne's code font.
 
 ## [1.4.11] - 2026-12-14
 

@@ -91,6 +91,7 @@ import {
   shouldShowTerminalLoadingOverlay,
   type TerminalRendererReadyChange,
 } from "@/utils/terminal-renderer-readiness";
+import { useEmbeddedAppearance } from "@/embedded-bridge/appearance";
 import { useAppSettings } from "@/hooks/use-settings";
 import { classifyForResolution, fetchDaemonResolution } from "@/assistant-file-links/resolver";
 import type {
@@ -276,10 +277,12 @@ export function TerminalPane({
   const { theme } = useUnistyles();
   const { settings } = useAppSettings();
   const xtermTheme = useMemo(() => toXtermTheme(theme.colors.terminal), [theme]);
+  // DevOne: inside it, the terminal uses DevOne's code font like the rest of the page.
+  const embeddedMono = useEmbeddedAppearance((state) => state.appearance?.fonts.mono);
   const terminalFontFamily = useMemo(() => {
-    const trimmed = settings.monoFontFamily.trim();
+    const trimmed = (embeddedMono ?? settings.monoFontFamily).trim();
     return trimmed.length > 0 ? trimmed : undefined;
-  }, [settings.monoFontFamily]);
+  }, [embeddedMono, settings.monoFontFamily]);
   const isMobile = useIsCompactFormFactor();
   const showVirtualKeyBar = shouldShowTerminalVirtualKeyBar({ isNative, isCompact: isMobile });
   const [keyBarWidth, setKeyBarWidth] = useState(0);
