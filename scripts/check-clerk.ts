@@ -8,6 +8,7 @@ import {
   readClerkState,
   sealClerkState
 } from '../src/lib/auth/clerk';
+import { getAllowedEmails, isEmailAllowed } from '../src/lib/auth/email-policy';
 
 const env = {
   DEVONE_APP_URL: 'https://devone.example.test',
@@ -64,7 +65,22 @@ const identity = await exchangeClerkCode(config, input, async (url, init) => {
   return Response.json(profile);
 });
 assert.equal(calls, 2);
-assert.deepEqual(identity, { issuer: config.issuer, sub: profile.sub, username: profile.preferred_username, name: profile.name, avatarUrl: null });
+assert.deepEqual(identity, { issuer: config.issuer, sub: profile.sub, username: profile.preferred_username, name: profile.name, avatarUrl: null, email: null });
+process.env.DEVONE_ALLOWED_EMAILS = ' Owner@Example.test, ,second@example.test';
+assert.equal(new URL(buildClerkAuthorizeUrl(config, redirectUri, state)).searchParams.get('scope'), 'openid profile email');
+delete process.env.DEVONE_ALLOWED_EMAILS;
+for (const [email_verified, expected] of [[true, 'owner@example.test'], [false, null], [undefined, null]] as const) {
+  const result = await exchangeClerkCode(config, input, async (url) =>
+    Response.json(url.endsWith('/token') ? { access_token: 'fake-access' } : { ...profile, email: 'owner@example.test', email_verified })
+  );
+  assert.equal(result.email, expected);
+}
+const allowed = getAllowedEmails({ DEVONE_ALLOWED_EMAILS: ' Owner@Example.test, ,second@example.test' });
+assert.deepEqual(allowed, ['owner@example.test', 'second@example.test']);
+assert.equal(isEmailAllowed('OWNER@example.test', allowed), true);
+assert.equal(isEmailAllowed('stranger@example.test', allowed), false);
+assert.equal(isEmailAllowed(null, allowed), false);
+assert.equal(isEmailAllowed(null, getAllowedEmails({})), true);
 const publicConfig = getClerkConfig({ ...env, DEVONE_CLERK_CLIENT_SECRET: '' })!;
 await exchangeClerkCode(publicConfig, input, async (url, init) => {
   if (url === publicConfig.issuer + '/oauth/token') {

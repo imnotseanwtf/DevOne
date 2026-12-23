@@ -35,6 +35,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     expired: 'auth.clerk.expired',
     disabled: 'auth.clerk.disabled',
     organization: 'auth.clerk.organization',
+    email: 'auth.clerk.email',
     'bootstrap-disabled': 'auth.clerk.registrationDisabled',
     'registration-disabled': 'auth.clerk.registrationDisabled',
     'rate-limit': 'auth.clerk.rateLimit'

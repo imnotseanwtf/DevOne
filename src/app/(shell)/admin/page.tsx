@@ -100,6 +100,11 @@ async function PolicyTab() {
       value: yesNo(policy.allowBootstrap)
     },
     {
+      label: t('admin.policy.emails'),
+      variable: 'DEVONE_ALLOWED_EMAILS',
+      value: <ValueList values={policy.emails} empty={t('admin.policy.anyone')} />
+    },
+    {
       label: t('admin.policy.githubOrgs'),
       variable: 'DEVONE_GITHUB_ALLOWED_ORGS',
       value: <ValueList values={policy.githubOrganizations} empty={t('admin.policy.anyone')} />

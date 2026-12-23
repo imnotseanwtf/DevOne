@@ -32,6 +32,7 @@ Optional controls:
 - `DEVONE_AUTH_PROVIDERS`: comma-separated `github,gitlab` values.
 - `DEVONE_ALLOW_BOOTSTRAP`: temporarily permits the first login to become administrator.
 - `DEVONE_ALLOW_REGISTRATION`: lets new people get an account the first time they sign in. Defaults to `false`.
+- `DEVONE_ALLOWED_EMAILS`: comma-separated emails that may sign in; see [Limit who can sign in](#limit-who-can-sign-in).
 - `DEVONE_TRUST_PROXY`: set `true` only when the reverse proxy overwrites `X-Forwarded-For`.
 - `DEVONE_POSTGRES_PORT` and `DEVONE_REDIS_PORT`: localhost-bound development ports.
 
@@ -136,6 +137,51 @@ sign in again.
 
 Blocking a person in Clerk leaves their current DevOne sessions active. Also disable their
 account in **DevOne Admin** to revoke those sessions and prevent further sign-in.
+
+### Limit who can sign in
+
+`DEVONE_ALLOW_REGISTRATION=false` stops new accounts; people who already have one can still sign in.
+
+To allow only certain emails, first allow the `email` scope on the Clerk OAuth application, then set:
+
+```dotenv
+DEVONE_ALLOWED_EMAILS=you@example.com,teammate@example.com
+```
+
+Redeploy or restart afterwards. The person's primary Clerk email must be on the list and verified.
+It is checked at every sign-in, for existing accounts and administrators too, so include your own.
+A new person on the list still needs `DEVONE_ALLOW_REGISTRATION=true` for their first sign-in.
+Git sign-in is refused while the list is set, because only Clerk supplies a verified email: link
+existing Git accounts to Clerk first. People already signed in stay signed in until their session
+ends; disable their account in **DevOne Admin** to sign them out.
+
+### Move an account to a new Clerk login
+
+If an owner lost their Clerk login and signed in with another one, they got a second, empty
+account. Someone with database access can point the new login at the old account, which keeps its
+role, projects and connections. Back up the database, then replace both usernames and run:
+
+```sql
+DO $$
+DECLARE
+  old_name text := 'old-username';
+  new_name text := 'new-username';
+  login record;
+BEGIN
+  SELECT "id", "clerkIssuer", "clerkUserId" INTO STRICT login
+    FROM "User" WHERE "username" = new_name AND "clerkUserId" IS NOT NULL;
+  PERFORM 1 FROM "User" WHERE "username" = old_name AND "id" <> login."id";
+  IF NOT FOUND THEN RAISE EXCEPTION 'No other account named %', old_name; END IF;
+  UPDATE "User" SET "clerkIssuer" = NULL, "clerkUserId" = NULL WHERE "id" = login."id";
+  UPDATE "User" SET "clerkIssuer" = login."clerkIssuer", "clerkUserId" = login."clerkUserId"
+    WHERE "username" = old_name;
+  DELETE FROM "Session" WHERE "userId" = login."id"
+    OR "userId" = (SELECT "id" FROM "User" WHERE "username" = old_name);
+END $$;
+```
+
+Sign in again with the new login to open the old account. The lost login no longer opens it. The
+second account is kept, with anything created in it, but nobody can sign in to it.
 
 ## Sign in with GitHub or GitLab (optional)
 

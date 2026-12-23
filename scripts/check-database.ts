@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { consumeDesktopCode, issueDesktopCode } from '../src/lib/auth/desktop-login';
-import { findProviderUser } from '../src/features/auth/service';
+import { findProviderUser, signInWithToken } from '../src/features/auth/service';
 import { resolveClerkSignIn } from '../src/features/auth/clerk-service';
 import { clearConnectionToken, connectAccount, listConnections, removeConnection } from '../src/features/account/service';
 import { GitProvider } from '../src/generated/prisma/client';
@@ -54,7 +54,7 @@ const smokeIds = ['devone-db-smoke-owner', 'devone-db-smoke-other', 'devone-db-s
 const rateLimitKey = 'devone-db-smoke-rate-limit';
 const clerkIssuer = 'https://clerk-smoke.example.test';
 const clerkIdentity = (sub: string, username = 'SMOKE OWNER') => ({
-  issuer: clerkIssuer, sub, username, name: 'Clerk test user', avatarUrl: null
+  issuer: clerkIssuer, sub, username, name: 'Clerk test user', avatarUrl: null, email: null as string | null
 });
 
 async function cleanup() {
@@ -485,6 +485,14 @@ try {
     await prisma.user.update({ where: { id: winner.id }, data: { disabledAt: new Date() } });
     assert.deepEqual(await resolveClerkSignIn(competing, 'signin'), { ok: false, reason: 'disabled' });
     await prisma.user.update({ where: { id: winner.id }, data: { disabledAt: null } });
+    process.env.DEVONE_ALLOWED_EMAILS = 'owner@example.test';
+    for (const intent of ['signin', 'register', 'link'] as const) {
+      assert.deepEqual(await resolveClerkSignIn({ ...competing, email: 'stranger@example.test' }, intent, winner.id), { ok: false, reason: 'email' });
+    }
+    assert.deepEqual(await resolveClerkSignIn(competing, 'signin'), { ok: false, reason: 'email' });
+    assert.deepEqual(await resolveClerkSignIn({ ...competing, email: 'owner@example.test' }, 'signin'), { ok: true, userId: winner.id });
+    assert.deepEqual(await signInWithToken({ provider: 'github', token: 'other-token' }), { ok: false, error: 'Sign in with Clerk' });
+    delete process.env.DEVONE_ALLOWED_EMAILS;
 
     process.env.DEVONE_ALLOW_REGISTRATION = 'true';
     const created = await Promise.all([

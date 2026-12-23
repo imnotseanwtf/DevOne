@@ -2,6 +2,7 @@ import { GitProvider, Prisma, UserRole, type User } from '@/generated/prisma/cli
 import { identityMemberships } from '@/features/git/service';
 import { recordAudit } from '@/lib/audit/record';
 import { getClerkConfig, type ClerkIdentity, type ClerkIntent } from '@/lib/auth/clerk';
+import { getAllowedEmails, isEmailAllowed } from '@/lib/auth/email-policy';
 import { decideRegistration, type RegistrationDecision } from '@/lib/auth/registration-policy';
 import { getPrisma } from '@/lib/db/prisma';
 import { getAllowedOrganizations, isMembershipAllowed } from '@/lib/git/provider';
@@ -11,6 +12,7 @@ export type ClerkRefusal =
   | 'unknown'
   | 'disabled'
   | 'organization'
+  | 'email'
   | 'bootstrap-disabled'
   | 'registration-disabled'
   | 'link-conflict'
@@ -182,6 +184,7 @@ export async function resolveClerkSignIn(
   linkUserId?: string
 ): Promise<ClerkResult> {
   if (getClerkConfig()?.issuer !== identity.issuer) return { ok: false, reason: 'unavailable' };
+  if (!isEmailAllowed(identity.email, getAllowedEmails())) return { ok: false, reason: 'email' };
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
       const result = await getPrisma().$transaction(

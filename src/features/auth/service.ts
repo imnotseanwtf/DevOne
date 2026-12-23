@@ -1,6 +1,7 @@
 import { GitProvider, Prisma, UserRole, type User } from '@/generated/prisma/client';
 import { isDemoMode } from '@/lib/demo';
 import { getClerkConfig } from '@/lib/auth/clerk';
+import { getAllowedEmails } from '@/lib/auth/email-policy';
 import type { LoginResult } from '@/features/auth/schema';
 import { getAppUrl, getOAuthConfig } from '@/lib/auth/oauth';
 import { createSession } from '@/lib/auth/session';
@@ -76,6 +77,8 @@ export async function signInWithToken({
   expiresAt = null
 }: TokenSignIn): Promise<LoginResult> {
   try {
+    // Only Clerk supplies a verified email, so an email list leaves no other way in.
+    if (getAllowedEmails().length > 0) throw new Error('CLERK_REQUIRED');
     const client =
       provider === 'github'
         ? createGitHubProvider()

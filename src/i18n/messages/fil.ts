@@ -491,6 +491,7 @@ export const fil: MessageShape<typeof en> = {
       disabled: 'Hindi pinagana ang DevOne account na ito.',
       organization:
         'Hindi natutugunan ng iyong account ang mga kinakailangang Git organization ng server na ito.',
+      email: 'Hindi pinapayagang mag-sign in ang email na ito sa server na ito.',
       registrationDisabled: 'Hindi pinapayagan ang paggawa ng account sa server na ito.',
       rateLimit: 'Napakaraming pagtatangkang mag-sign in. Subukan ulit pagkalipas ng 15 minuto.',
       unavailable: 'Hindi nakumpleto ang pag-sign in gamit ang Clerk. Subukan ulit.',
@@ -674,6 +675,7 @@ export const fil: MessageShape<typeof en> = {
       providers: 'Mga provider sa pag-sign in',
       registration: 'Puwedeng mag-register ang mga bagong tao',
       bootstrap: 'Magiging administrator ang unang mag-sign in',
+      emails: 'Mga pinapayagang email',
       githubOrgs: 'Mga pinapayagang GitHub organization',
       gitlabGroups: 'Mga pinapayagang GitLab group',
       trustProxy: 'Pagkatiwalaan ang X-Forwarded-For',

@@ -7,7 +7,13 @@ export async function ClerkLinkCard({ linked, status }: { linked: boolean; statu
   const t = await getT();
   const message =
     status && status !== 'linked'
-      ? t(status === 'link-conflict' ? 'auth.clerk.conflict' : 'auth.clerk.unavailable')
+      ? t(
+          status === 'link-conflict'
+            ? 'auth.clerk.conflict'
+            : status === 'email'
+              ? 'auth.clerk.email'
+              : 'auth.clerk.unavailable'
+        )
       : null;
   return (
     <Card>

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+import { getAllowedEmails } from '@/lib/auth/email-policy';
 import { isDemoMode } from '@/lib/demo';
 import { decryptSecret, encryptSecret, getEncryptionKey } from '@/lib/encryption/secrets';
 
@@ -16,6 +17,8 @@ export interface ClerkIdentity {
   username: string | null;
   name: string | null;
   avatarUrl: string | null;
+  /** Null unless Clerk has verified it. Only requested when DEVONE_ALLOWED_EMAILS is set. */
+  email: string | null;
 }
 
 export const clerkIntents = ['signin', 'register', 'link'] as const;
@@ -114,7 +117,8 @@ export function buildClerkAuthorizeUrl(
     client_id: config.clientId,
     response_type: 'code',
     redirect_uri: redirectUri,
-    scope: 'openid profile',
+    // Clerk refuses scopes its OAuth application does not allow, so ask only when it is needed.
+    scope: getAllowedEmails().length > 0 ? 'openid profile email' : 'openid profile',
     state,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: 'S256'
@@ -139,7 +143,9 @@ const userinfoSchema = z.object({
   picture: z
     .url({ protocol: /^https?$/ })
     .max(2048)
-    .nullish()
+    .nullish(),
+  email: z.string().max(320).nullish(),
+  email_verified: z.boolean().nullish()
 });
 
 async function boundedJson(response: Response): Promise<unknown> {
@@ -219,6 +225,7 @@ export async function exchangeClerkCode(
     sub: info.sub,
     username: info.preferred_username ?? null,
     name: info.name ?? null,
-    avatarUrl: info.picture ?? null
+    avatarUrl: info.picture ?? null,
+    email: info.email_verified ? (info.email ?? null) : null
   };
 }

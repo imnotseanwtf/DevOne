@@ -1,5 +1,6 @@
 import { UserRole } from '@/generated/prisma/client';
 import { recordAudit } from '@/lib/audit/record';
+import { getAllowedEmails } from '@/lib/auth/email-policy';
 import { getPrisma } from '@/lib/db/prisma';
 
 export class AdminError extends Error {
@@ -111,6 +112,7 @@ export function signInPolicy() {
     providers: envList(process.env.DEVONE_AUTH_PROVIDERS ?? 'github,gitlab'),
     allowRegistration: process.env.DEVONE_ALLOW_REGISTRATION === 'true',
     allowBootstrap: process.env.DEVONE_ALLOW_BOOTSTRAP === 'true',
+    emails: getAllowedEmails(),
     githubOrganizations: envList(process.env.DEVONE_GITHUB_ALLOWED_ORGS),
     gitlabGroups: envList(process.env.DEVONE_GITLAB_ALLOWED_GROUPS),
     trustProxy: process.env.DEVONE_TRUST_PROXY === 'true'
